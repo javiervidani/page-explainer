@@ -14,8 +14,10 @@
     'delete', 'remove', 'share', 'settings', 'sign out', 'log out', 'feedback'];
   // The question box of the notebook, and the prompt box of the Gemini app. Typing goes only to one of these.
   const QUESTION_BOXES = ['התיבה להזנת שאילתה', 'כאן מזינים פרומפט ל-Gemini'];
-  const SEND_NAMES = ['שליחה', 'שליחת הודעה', 'send message'];
+  const SEND_NAMES = ['שליחה', 'שליחת הודעה', 'send message', 'send prompt', 'שליחת הנחיה', 'שליחת הנחיה ל-chatgpt']; // the last ones are ChatGPT's send button
   const findQuestionBox = () => {
+    // ChatGPT's prompt box is a contenteditable with this id (its on-screen name changes with the language).
+    if (location.hostname === 'chatgpt.com') { const el = document.querySelector('#prompt-textarea'); if (el && LM.util.isShown(el)) return { el }; }
     for (const name of QUESTION_BOXES) {
       const hit = LM.finder.find([name], 'element', true);
       if (!hit) continue;
