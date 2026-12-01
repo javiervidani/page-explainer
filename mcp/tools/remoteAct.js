@@ -22,7 +22,7 @@ function registerRemoteAct(server) {
     {
       title: 'Full text of the author\'s page (auto mode)',
       description:
-        'Returns the text of the open Gemini Notebook tab (up to 100,000 characters) with its headings listed apart: the sources, ' +
+        'Returns the text of the open tab (a Gemini Notebook, Gemini or other allowed site, or any page where the author clicked the extension icon) (up to 100,000 characters) with its headings listed apart: the sources, ' +
         'the notebook\'s answers, everything visible. With `find` (a name on screen) you get only the panel that holds it. ' +
         'This is private content of the author: use it only for the lesson. Needs the 6-digit code from the author.',
       inputSchema: { code, find: z.array(z.string().min(1).max(40)).max(5).optional().describe('Names of a button or panel; only the panel that holds it is read') },

@@ -1,17 +1,19 @@
 {
   "manifest_version": 3,
   "name": "מכין השיעורים (לצוות)",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "לצוות: מסמנים כפתור במסך, שומרים את המסך ב-PageLens, ומכינים ממנו שיעור לילדים.",
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "https://notebooklm.google.com/*",
     "https://notebook.google.com/*",
     "https://gemini.google.com/*",
     "https://claude.ai/*",
+    "https://chatgpt.com/*",
     "https://kidgeni.com/*",
     "https://*.kidgeni.com/*",
     "https://fliki.ai/*",
@@ -39,6 +41,7 @@
         "https://notebook.google.com/*",
         "https://gemini.google.com/app*",
         "https://claude.ai/*",
+        "https://chatgpt.com/*",
         "https://kidgeni.com/*",
         "https://*.kidgeni.com/*",
         "https://fliki.ai/*",

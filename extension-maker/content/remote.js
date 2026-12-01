@@ -53,7 +53,7 @@
       LM.actions.setStatus((r && r.error) || 'לא הצלחתי להפעיל.', 'bad');
       return LM.views.render();
     }
-    const run = (s.remote = { code: r.code, until: r.armedUntil, count: 0, act: s.allowAct, presses: 0, typed: 0, typedAt: 0, last: '' });
+    const run = (s.remote = { code: r.code, until: r.armedUntil, count: 0, act: s.allowAct && !LM.injected, presses: 0, typed: 0, typedAt: 0, last: '' });
     buildBanner(run);
     paint();
     timer = setInterval(() => (Date.now() >= run.until ? stop('עברו 30 דקות, המצב האוטומטי נעצר.') : paint()), 1000);

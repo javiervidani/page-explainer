@@ -27,7 +27,7 @@ function registerRemoteCapture(server) {
       title: 'Names on the author\'s screen (auto mode)',
       description:
         'Asks the team extension, while the author has auto mode on, for the button and panel names visible on the open ' +
-        'Gemini Notebook tab. Use it to know the exact names before remote_capture. Needs the 6-digit code from the author.',
+        'tab. Use it to know the exact names before remote_capture. Needs the 6-digit code from the author.',
       inputSchema: { code },
     },
     async ({ code: c }) => {
@@ -43,7 +43,7 @@ function registerRemoteCapture(server) {
     {
       title: 'Mark a button and save the screen (auto mode)',
       description:
-        'Asks the team extension (auto mode on) to find a button or panel by name on the open Gemini Notebook tab, draw the ' +
+        'Asks the team extension (auto mode on) to find a button or panel by name on the open tab (a Gemini Notebook, Gemini or other allowed site, or any page where the author clicked the extension icon), draw the ' +
         'yellow frame on it and save the screen into a project, like the author pressing Save. It never clicks anything: the ' +
         'author opens the right screen, you ask for one capture per screen. `find` is a list of names to try in order (use ' +
         'remote_labels first). The saved screen is listed by list_captures. With `crop: true` only the part around the marked ' +

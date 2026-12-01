@@ -2,15 +2,54 @@
 // The upload is made here (not in the page) so the page can never see the key.
 importScripts('log.js', 'remote.js'); // the log, then auto mode (the calls to the server)
 
-const SITES = ['notebooklm.google.com', 'notebook.google.com', 'gemini.google.com', 'claude.ai', 'kidgeni.com', 'fliki.ai', 'scratch.mit.edu', 'solisale.com']; // the panel only loads on these pages (Gemini: /app); subdomains below
+const SITES = ['notebooklm.google.com', 'notebook.google.com', 'gemini.google.com', 'claude.ai', 'chatgpt.com', 'kidgeni.com', 'fliki.ai', 'scratch.mit.edu', 'solisale.com']; // the panel only loads on these pages (Gemini: /app); subdomains below
 const onSite = (host) => SITES.some((s) => host === s || host.endsWith('.' + s));
+
+// Any other page works too, but only after the author clicks the toolbar icon on it (activeTab): the content files are then injected
+// into that one tab. Never on these sites (mail, banks, passwords, sign-in pages), where a saved screen would hold private data.
+const NEVER = ['mail.google.com', 'accounts.google.com', 'outlook.live.com', 'outlook.office.com', 'outlook.office365.com', 'login.microsoftonline.com',
+  'paypal.com', '1password.com', 'bitwarden.com', 'lastpass.com', 'dashlane.com', 'chase.com', 'wellsfargo.com', 'bankofamerica.com'];
+const blockedHost = (host) => NEVER.some((s) => host === s || host.endsWith('.' + s));
+const CONTENT_FILES = ['content/util.js', 'content/log.js', 'content/state.js', 'content/styles.js', 'content/ui.js', 'content/labels.js', 'content/picker.js',
+  'content/finder.js', 'content/actions.js', 'content/act.js', 'content/remote.js', 'content/views.js', 'content/main.js']; // same order as manifest.json
+
+// The tabs where the icon click injected the panel. Kept in session storage because the service worker can sleep.
+async function injectedTabs() { return new Set((await chrome.storage.session.get({ injected: [] })).injected); }
+async function setInjected(set) { await chrome.storage.session.set({ injected: [...set] }); }
+chrome.tabs.onRemoved.addListener(async (id) => { const set = await injectedTabs(); if (set.delete(id)) await setInjected(set); });
+// A full page load drops the injected panel, so the tab is no longer allowed until the author clicks the icon again.
+chrome.tabs.onUpdated.addListener(async (id, info) => {
+  if (info.status !== 'loading') return;
+  const set = await injectedTabs();
+  if (set.delete(id)) await setInjected(set);
+});
+
+async function injectInto(tab) {
+  let url;
+  try { url = new URL(tab.url); } catch { return 'לא ניתן לעבוד על הדף הזה (כתובת פנימית של הדפדפן).'; }
+  if (!/^https?:$/.test(url.protocol)) return 'לא ניתן לעבוד על הדף הזה (רק דפי http/https).';
+  if (blockedHost(url.hostname)) return 'באתר הזה ההרחבה לא עובדת (דואר, בנק או סיסמאות).';
+  try {
+    // The flag tells the page files this is not a listed site, so auto mode there can read and capture but never press or type.
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => { (window.LessonMaker = window.LessonMaker || {}).injected = true; } });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: CONTENT_FILES });
+  } catch (e) {
+    return `לא הצלחתי לפתוח את ההרחבה בדף הזה: ${e.message}`;
+  }
+  const set = await injectedTabs();
+  set.add(tab.id);
+  await setInjected(set);
+  return '';
+}
 
 // captureVisibleTab photographs whatever tab is in front, so first make sure that is the notebook tab that asked.
 async function checkVisible(senderTab) {
   const tab = await chrome.tabs.get(senderTab.id);
   let host = '';
   try { host = new URL(tab.url).hostname; } catch { /* no address */ }
-  if (!tab.active || !onSite(host)) return 'הלשונית של המחברת אינה בחזית, לכן לא מצלמים.';
+  if (!tab.active) return 'הלשונית אינה בחזית, לכן לא מצלמים.';
+  if (blockedHost(host)) return 'באתר הזה ההרחבה לא עובדת.';
+  if (!onSite(host) && !(await injectedTabs()).has(tab.id)) return 'הלשונית אינה ברשימת האתרים. לחצו על סמל ההרחבה (📸) בלשונית הזאת.';
   return '';
 }
 
@@ -93,8 +132,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 // The icon normally opens or closes the panel. After auto mode was refused for lack of permission, the next click is the
 // permission itself (activeTab), so it must not close the panel: it asks the page to try again instead.
-chrome.action.onClicked.addListener((tab) => {
+chrome.action.onClicked.addListener(async (tab) => {
   if (!tab.id) return;
+  let host = '';
+  try { host = new URL(tab.url).hostname; } catch { /* no address */ }
+  if (!onSite(host) && !(await injectedTabs()).has(tab.id)) {
+    const why = await injectInto(tab);
+    if (why) {
+      chrome.action.setBadgeText({ tabId: tab.id, text: '!' });
+      return chrome.action.setTitle({ tabId: tab.id, title: why });
+    }
+    chrome.action.setBadgeText({ tabId: tab.id, text: '' });
+  }
   const retry = needGrant.delete(tab.id);
   chrome.tabs.sendMessage(tab.id, { type: retry ? 'retryArm' : 'toggle' }).catch(() => {});
 });
