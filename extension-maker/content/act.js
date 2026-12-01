@@ -81,6 +81,7 @@
 
   // Types into the notebook's question box only. It does not send: that is a separate press of "שליחה".
   // Typed like a keyboard does (select what is there, insert the new text), so the page's own code notices it and wakes its buttons.
+  const textOf = (el) => String(el.value ?? el.innerText ?? '').replace(/\s+/g, ' ').trim();
   async function fill(el, value) {
     el.focus();
     if (el.matches('textarea,input')) el.select();
@@ -92,6 +93,17 @@
       el.dispatchEvent(new Event('input', { bubbles: true }));
     }
     await sleep(300); // the page may enable its buttons a moment later
+    // Editors such as ChatGPT's (ProseMirror) can ignore insertText: if the text did not arrive, paste it the way a person would.
+    const want = value.replace(/\s+/g, ' ').trim().slice(0, 20);
+    if (want && !textOf(el).includes(want) && !el.matches('textarea,input')) {
+      el.focus();
+      document.getSelection().selectAllChildren(el);
+      const data = new DataTransfer();
+      data.setData('text/plain', value);
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      await sleep(300);
+    }
+    return want ? textOf(el).includes(want) : true;
   }
 
   async function type({ text }) {
@@ -99,9 +111,10 @@
     if (s.remote.typed >= MAX_TYPED) return { ok: false, error: `This session reached its limit of ${MAX_TYPED} typed texts.` };
     const box = findQuestionBox();
     const el = box && box.el;
-    if (!el) return { ok: false, error: 'The question box (notebook) or prompt box (Gemini) is not on screen.' };
+    if (!el) return { ok: false, error: 'The question box (notebook) or prompt box (Gemini, ChatGPT) is not on screen.' };
     const value = String(text || '').slice(0, MAX_TEXT);
-    await fill(el, value);
+    const arrived = await fill(el, value);
+    if (!arrived) return { ok: false, error: 'The box was found but the text did not arrive in it.', box: { tag: el.tagName.toLowerCase(), id: el.id, editable: el.isContentEditable, textNow: textOf(el).slice(0, 60) } };
     s.remote.typed++;
     s.remote.typedAt = Date.now();
     noteLast(`הוקלד בתיבת השאלה: ${value.slice(0, 40)}${value.length > 40 ? '…' : ''}`);
