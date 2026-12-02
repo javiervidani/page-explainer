@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "מכין השיעורים (לצוות)",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "לצוות: מסמנים כפתור במסך, שומרים את המסך ב-PageLens, ומכינים ממנו שיעור לילדים.",
   "permissions": [
     "storage",
@@ -72,7 +72,8 @@
     "https://cursor.com/*",
     "https://*.cursor.com/*",
     "https://labs.google/*",
-    "https://*.labs.google/*"
+    "https://*.labs.google/*",
+    "https://github.com/copilot*"
   ],
   "optional_host_permissions": [
     "https://*/*",
@@ -150,7 +151,8 @@
         "https://cursor.com/*",
         "https://*.cursor.com/*",
         "https://labs.google/*",
-        "https://*.labs.google/*"
+        "https://*.labs.google/*",
+        "https://github.com/copilot*"
       ],
       "js": [
         "content/util.js",

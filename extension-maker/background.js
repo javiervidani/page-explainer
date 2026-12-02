@@ -2,9 +2,15 @@
 // The upload is made here (not in the page) so the page can never see the key.
 importScripts('log.js', 'remote.js'); // the log, then auto mode (the calls to the server)
 
-// The sites where the panel loads by itself are the manifest's content-script matches (one list, in manifest.json).
-const SITES = [...new Set(chrome.runtime.getManifest().content_scripts[0].matches.map((m) => m.replace(/^https?:\/\//, '').replace(/^\*\./, '').replace(/\/.*$/, '')))];
-const onSite = (host) => SITES.some((s) => host === s || host.endsWith('.' + s));
+// The sites where the panel loads by itself are the manifest's content-script matches (one list, in manifest.json). Each pattern becomes a
+// regular expression, so a pattern with a path (GitHub Copilot: github.com/copilot*) stays inside that path, not all of GitHub.
+const esc = (x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+const SITE_RES = chrome.runtime.getManifest().content_scripts[0].matches.map((m) => {
+  const [, host, path] = m.match(/^https?:\/\/([^/]+)(\/.*)$/);
+  const h = host.startsWith('*.') ? '(?:[^/]+\\.)?' + esc(host.slice(2)) : esc(host);
+  return new RegExp('^https?://' + h + '(?::\\d+)?' + esc(path).replace(/\*/g, '.*') + '$');
+});
+const onSite = (url) => SITE_RES.some((re) => re.test(url || ''));
 
 // Any other page works too, but only after the author clicks the toolbar icon on it (activeTab): the content files are then injected
 // into that one tab. Never on these sites (mail, banks, passwords, sign-in pages), where a saved screen would hold private data.
@@ -50,7 +56,7 @@ async function checkVisible(senderTab) {
   try { host = new URL(tab.url).hostname; } catch { /* no address */ }
   if (!tab.active) return 'הלשונית אינה בחזית, לכן לא מצלמים.';
   if (blockedHost(host)) return 'באתר הזה ההרחבה לא עובדת.';
-  if (!onSite(host) && !(await injectedTabs()).has(tab.id)) return 'הלשונית אינה ברשימת האתרים. לחצו על סמל ההרחבה (📸) בלשונית הזאת.';
+  if (!onSite(tab.url) && !(await injectedTabs()).has(tab.id)) return 'הלשונית אינה ברשימת האתרים. לחצו על סמל ההרחבה (📸) בלשונית הזאת.';
   return '';
 }
 
@@ -137,7 +143,7 @@ chrome.action.onClicked.addListener(async (tab) => {
   if (!tab.id) return;
   let host = '';
   try { host = new URL(tab.url).hostname; } catch { /* no address */ }
-  if (!onSite(host) && !(await injectedTabs()).has(tab.id)) {
+  if (!onSite(tab.url) && !(await injectedTabs()).has(tab.id)) {
     const why = await injectInto(tab);
     if (why) {
       chrome.action.setBadgeText({ tabId: tab.id, text: '!' });

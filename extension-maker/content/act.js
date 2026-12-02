@@ -80,10 +80,16 @@
   // Types into the notebook's question box only. It does not send: that is a separate press of "שליחה".
   // Typed like a keyboard does (select what is there, insert the new text), so the page's own code notices it and wakes its buttons.
   const textOf = (el) => String(el.value ?? el.innerText ?? '').replace(/\s+/g, ' ').trim();
-  async function fill(el, value) {
+  // Puts the caret in the box: everything selected (the text is replaced), or at the end (the text is added, for documents).
+  const aim = (el, append) => {
     el.focus();
-    if (el.matches('textarea,input')) el.select();
-    else document.getSelection().selectAllChildren(el);
+    const field = el.matches('textarea,input');
+    if (field) { if (append) el.setSelectionRange(el.value.length, el.value.length); else el.select(); return; }
+    document.getSelection().selectAllChildren(el);
+    if (append) document.getSelection().collapseToEnd();
+  };
+  async function fill(el, value, append) {
+    aim(el, append);
     const inserted = document.execCommand('insertText', false, value);
     if (!inserted && el.matches('textarea,input')) { // an older way, if the browser refused
       const proto = el.matches('textarea') ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -94,8 +100,7 @@
     // Editors such as ChatGPT's (ProseMirror) can ignore insertText: if the text did not arrive, paste it the way a person would.
     const want = value.replace(/\s+/g, ' ').trim().slice(0, 20);
     if (want && !textOf(el).includes(want) && !el.matches('textarea,input')) {
-      el.focus();
-      document.getSelection().selectAllChildren(el);
+      aim(el, append);
       const data = new DataTransfer();
       data.setData('text/plain', value);
       el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
@@ -112,7 +117,7 @@
     if (box && box.many) return { ok: false, error: 'This page has more than one text box and none is known as the prompt box. Nothing was typed.', boxes: box.many };
     if (!el) return { ok: false, error: 'No prompt box found on this page (typing works only in the prompt box of the notebook, Gemini and the AI sites on the list).' };
     const value = String(text || '').slice(0, MAX_TEXT);
-    const arrived = await fill(el, value);
+    const arrived = await fill(el, value, LM.prompt.append());
     if (!arrived) return { ok: false, error: 'The box was found but the text did not arrive in it.', box: { tag: el.tagName.toLowerCase(), id: el.id, editable: el.isContentEditable, textNow: textOf(el).slice(0, 60) } };
     s.remote.typed++;
     s.remote.typedAt = Date.now();
