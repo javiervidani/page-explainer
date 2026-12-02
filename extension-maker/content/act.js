@@ -14,10 +14,8 @@
     'delete', 'remove', 'share', 'settings', 'sign out', 'log out', 'feedback'];
   // The question box of the notebook, and the prompt box of the Gemini app. Typing goes only to one of these.
   const QUESTION_BOXES = ['התיבה להזנת שאילתה', 'כאן מזינים פרומפט ל-Gemini'];
-  const SEND_NAMES = ['שליחה', 'שליחת הודעה', 'send message', 'send prompt', 'שליחת הנחיה', 'שליחת הנחיה ל-chatgpt']; // the last ones are ChatGPT's send button
+  const SEND_NAMES = ['שליחה', 'שליחת הודעה', 'send message', 'send prompt', 'שליחת הנחיה', 'send', 'submit', 'submit message']; // send buttons of the notebook, Gemini, ChatGPT and the other AI sites
   const findQuestionBox = () => {
-    // ChatGPT's prompt box is a contenteditable with this id (its on-screen name changes with the language).
-    if (location.hostname === 'chatgpt.com') { const el = document.querySelector('#prompt-textarea'); if (el && LM.util.isShown(el)) return { el }; }
     for (const name of QUESTION_BOXES) {
       const hit = LM.finder.find([name], 'element', true);
       if (!hit) continue;
@@ -26,7 +24,7 @@
         ? hit.el : hit.el.querySelector('textarea,input,[contenteditable=true],[contenteditable=plaintext-only],[role=textbox]');
       if (el) return { el };
     }
-    return null;
+    return LM.prompt.find(); // the other AI sites: { el }, { many: [names] } or null
   };
 
   const off = { ok: false, error: 'Pressing and typing are off in this session. Ask the author to tick "allow pressing and typing" and start auto mode again.' };
@@ -111,7 +109,8 @@
     if (s.remote.typed >= MAX_TYPED) return { ok: false, error: `This session reached its limit of ${MAX_TYPED} typed texts.` };
     const box = findQuestionBox();
     const el = box && box.el;
-    if (!el) return { ok: false, error: 'The question box (notebook) or prompt box (Gemini, ChatGPT) is not on screen.' };
+    if (box && box.many) return { ok: false, error: 'This page has more than one text box and none is known as the prompt box. Nothing was typed.', boxes: box.many };
+    if (!el) return { ok: false, error: 'No prompt box found on this page (typing works only in the prompt box of the notebook, Gemini and the AI sites on the list).' };
     const value = String(text || '').slice(0, MAX_TEXT);
     const arrived = await fill(el, value);
     if (!arrived) return { ok: false, error: 'The box was found but the text did not arrive in it.', box: { tag: el.tagName.toLowerCase(), id: el.id, editable: el.isContentEditable, textNow: textOf(el).slice(0, 60) } };

@@ -2,7 +2,8 @@
 // The upload is made here (not in the page) so the page can never see the key.
 importScripts('log.js', 'remote.js'); // the log, then auto mode (the calls to the server)
 
-const SITES = ['notebooklm.google.com', 'notebook.google.com', 'gemini.google.com', 'claude.ai', 'chatgpt.com', 'kidgeni.com', 'fliki.ai', 'scratch.mit.edu', 'solisale.com']; // the panel only loads on these pages (Gemini: /app); subdomains below
+// The sites where the panel loads by itself are the manifest's content-script matches (one list, in manifest.json).
+const SITES = [...new Set(chrome.runtime.getManifest().content_scripts[0].matches.map((m) => m.replace(/^https?:\/\//, '').replace(/^\*\./, '').replace(/\/.*$/, '')))];
 const onSite = (host) => SITES.some((s) => host === s || host.endsWith('.' + s));
 
 // Any other page works too, but only after the author clicks the toolbar icon on it (activeTab): the content files are then injected
@@ -11,7 +12,7 @@ const NEVER = ['mail.google.com', 'accounts.google.com', 'outlook.live.com', 'ou
   'paypal.com', '1password.com', 'bitwarden.com', 'lastpass.com', 'dashlane.com', 'chase.com', 'wellsfargo.com', 'bankofamerica.com'];
 const blockedHost = (host) => NEVER.some((s) => host === s || host.endsWith('.' + s));
 const CONTENT_FILES = ['content/util.js', 'content/log.js', 'content/state.js', 'content/styles.js', 'content/ui.js', 'content/labels.js', 'content/picker.js',
-  'content/finder.js', 'content/actions.js', 'content/act.js', 'content/remote.js', 'content/views.js', 'content/main.js']; // same order as manifest.json
+  'content/finder.js', 'content/actions.js', 'content/prompt.js', 'content/act.js', 'content/remote.js', 'content/views.js', 'content/main.js']; // same order as manifest.json
 
 // The tabs where the icon click injected the panel. Kept in session storage because the service worker can sleep.
 async function injectedTabs() { return new Set((await chrome.storage.session.get({ injected: [] })).injected); }
