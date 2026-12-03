@@ -20,17 +20,6 @@ const blockedHost = (host) => NEVER.some((s) => host === s || host.endsWith('.' 
 const CONTENT_FILES = ['content/util.js', 'content/log.js', 'content/state.js', 'content/styles.js', 'content/ui.js', 'content/labels.js', 'content/picker.js',
   'content/finder.js', 'content/actions.js', 'content/prompt.js', 'content/act.js', 'content/remote.js', 'content/views.js', 'content/main.js']; // same order as manifest.json
 
-// The tabs where the icon click injected the panel. Kept in session storage because the service worker can sleep.
-async function injectedTabs() { return new Set((await chrome.storage.session.get({ injected: [] })).injected); }
-async function setInjected(set) { await chrome.storage.session.set({ injected: [...set] }); }
-chrome.tabs.onRemoved.addListener(async (id) => { const set = await injectedTabs(); if (set.delete(id)) await setInjected(set); });
-// A full page load drops the injected panel, so the tab is no longer allowed until the author clicks the icon again.
-chrome.tabs.onUpdated.addListener(async (id, info) => {
-  if (info.status !== 'loading') return;
-  const set = await injectedTabs();
-  if (set.delete(id)) await setInjected(set);
-});
-
 async function injectInto(tab) {
   let url;
   try { url = new URL(tab.url); } catch { return 'לא ניתן לעבוד על הדף הזה (כתובת פנימית של הדפדפן).'; }
@@ -41,9 +30,6 @@ async function injectInto(tab) {
   } catch (e) {
     return `לא הצלחתי לפתוח את ההרחבה בדף הזה: ${e.message}`;
   }
-  const set = await injectedTabs();
-  set.add(tab.id);
-  await setInjected(set);
   return '';
 }
 
@@ -54,7 +40,6 @@ async function checkVisible(senderTab) {
   try { host = new URL(tab.url).hostname; } catch { /* no address */ }
   if (!tab.active) return 'הלשונית אינה בחזית, לכן לא מצלמים.';
   if (blockedHost(host)) return 'באתר הזה ההרחבה לא עובדת.';
-  if (!onSite(tab.url) && !(await injectedTabs()).has(tab.id)) return 'הלשונית אינה ברשימת האתרים. לחצו על סמל ההרחבה (📸) בלשונית הזאת.';
   return '';
 }
 
@@ -139,16 +124,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 // permission itself (activeTab), so it must not close the panel: it asks the page to try again instead.
 chrome.action.onClicked.addListener(async (tab) => {
   if (!tab.id) return;
-  let host = '';
-  try { host = new URL(tab.url).hostname; } catch { /* no address */ }
-  if (!onSite(tab.url) && !(await injectedTabs()).has(tab.id)) {
-    const why = await injectInto(tab);
-    if (why) {
-      chrome.action.setBadgeText({ tabId: tab.id, text: '!' });
-      return chrome.action.setTitle({ tabId: tab.id, title: why });
-    }
-    chrome.action.setBadgeText({ tabId: tab.id, text: '' });
+  const msg = { type: needGrant.delete(tab.id) ? 'retryArm' : 'toggle' };
+  try { await chrome.tabs.sendMessage(tab.id, msg); return; } catch { /* no panel in this page yet */ }
+  const why = await injectInto(tab);
+  if (why) {
+    chrome.action.setBadgeText({ tabId: tab.id, text: '!' });
+    return chrome.action.setTitle({ tabId: tab.id, title: why });
   }
-  const retry = needGrant.delete(tab.id);
-  chrome.tabs.sendMessage(tab.id, { type: retry ? 'retryArm' : 'toggle' }).catch(() => {});
+  chrome.action.setBadgeText({ tabId: tab.id, text: '' });
+  chrome.tabs.sendMessage(tab.id, msg).catch(() => {});
 });
