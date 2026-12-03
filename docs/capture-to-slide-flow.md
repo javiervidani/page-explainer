@@ -41,7 +41,7 @@ checked by bytes.
 ## Safeguards (step 2 to 9)
 
 - The chat needs the live 6-digit code, so it only works while the author has auto mode on.
-- At most 30 minutes (the server enforces it too), at most 60 commands per session, and the stop button on the banner ends it.
+- 30 minutes by default, up to the length the author picks (at most 4 hours; the server enforces it too), at most 60 commands per session, and the stop button on the banner ends it.
 - Mark and save only: nothing is clicked or typed. The author opens each screen; the chat asks for one capture per screen.
 - A picture is refused unless the notebook tab is in front.
 - The saved picture has the yellow frame but not the panel or the banner.

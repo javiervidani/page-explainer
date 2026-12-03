@@ -59,7 +59,7 @@ press one button at a time (`remote_press`) and type in the question box (`remot
 
 - You turn it on each time. A red banner at the top shows a 6-digit **code**, the time left and a stop button.
 - Tell the chat the code. Without it nothing works, and the code only lives while auto mode is on.
-- It stops by itself after 30 minutes (the server enforces this too), when you press stop, or when you close the tab.
+- It stops by itself after the time you pick in the panel (15 minutes to 4 hours, default 30; the server enforces it too, cap `REMOTE_MAX_MINUTES`, default 240), when you press stop, or when you close the tab.
 - It works only while the notebook tab is in front; the picture is refused if another tab is in front.
 - Before it starts, it tries one picture to be sure Chrome allows it. If not, click the 📸 icon in the toolbar once and retry.
 - `remote_text({ code, find? })` returns the text of the page (up to 100,000 characters) and its headings. It is private content: it only goes to the chat that has the code.

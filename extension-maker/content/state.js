@@ -13,6 +13,8 @@
     targetLabel: '',
     busy: false,
     remote: null,      // auto mode: { code, until, count, act, presses, typed, last } while it is on
+    minutes: 30,       // how long the next auto mode lasts (the author's choice, kept on this computer)
+    bannerPos: null,   // { x, y } where the author dragged the red bar, or null for the corner
     allowAct: false,   // the author's tick for the next auto mode: the chat may press buttons and type in the question box
     status: '',
     statusKind: '',    // 'ok' or 'bad'
@@ -21,14 +23,16 @@
   LM.store = {
     save() {
       const s = LM.state;
-      try { chrome.storage.local.set({ project: s.project, side: s.side }); } catch { /* optional */ }
+      try { chrome.storage.local.set({ project: s.project, side: s.side, minutes: s.minutes, bannerPos: s.bannerPos }); } catch { /* optional */ }
     },
     async load() {
       const s = LM.state;
       try {
-        const saved = await chrome.storage.local.get(['project', 'side']);
+        const saved = await chrome.storage.local.get(['project', 'side', 'minutes', 'bannerPos']);
         s.project = saved.project || '';
         s.side = saved.side === 'left' ? 'left' : 'right';
+        s.minutes = [15, 30, 60, 120, 240].includes(saved.minutes) ? saved.minutes : 30;
+        s.bannerPos = saved.bannerPos && Number.isFinite(saved.bannerPos.x) && Number.isFinite(saved.bannerPos.y) ? saved.bannerPos : null;
       } catch { /* start fresh */ }
     },
   };

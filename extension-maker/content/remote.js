@@ -1,6 +1,6 @@
 // Auto mode: the author turns it on, gets a 6-digit code (shown in a banner), and a chat that knows the code can ask this page for
 // two things: the names on the screen, and "mark this button and save the screen". Nothing is clicked or typed.
-// Safeguards: opt-in each time, at most 30 minutes (the server enforces it too), a banner with a stop button, this page only.
+// Safeguards: opt-in each time, the length the author picked (the server enforces it too, up to its cap), a banner with a stop button, this page only.
 (() => {
   const LM = (window.LessonMaker = window.LessonMaker || {});
   const s = LM.state;
@@ -18,21 +18,47 @@
   let timeEl = null;
   let countEl = null;
 
-  const minutes = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  const two = (n) => String(n).padStart(2, '0');
+  const minutes = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); return t >= 3600 ? `${Math.floor(t / 3600)}:${two(Math.floor(t / 60) % 60)}:${two(t % 60)}` : `${Math.floor(t / 60)}:${two(t % 60)}`; };
+
+  // The red bar: small, and the author can drag it by its grip (⠿) to any place; double-click the grip to send it back to the corner.
+  const clamp = (v, max) => Math.min(Math.max(v, 4), Math.max(max, 4));
+  function placeBanner() {
+    const b = LM.ui.banner;
+    const p = s.bannerPos;
+    b.style.transform = 'none';
+    if (!p) { b.style.left = 'auto'; b.style.top = '10px'; b.style.right = '10px'; return; }
+    b.style.right = 'auto';
+    b.style.left = `${clamp(p.x, innerWidth - b.offsetWidth - 4)}px`;
+    b.style.top = `${clamp(p.y, innerHeight - b.offsetHeight - 4)}px`;
+  }
+  function dragStart(e) {
+    const b = LM.ui.banner;
+    const box = b.getBoundingClientRect();
+    const dx = e.clientX - box.left;
+    const dy = e.clientY - box.top;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const move = (m) => { s.bannerPos = { x: Math.round(m.clientX - dx), y: Math.round(m.clientY - dy) }; placeBanner(); };
+    const end = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', end, true); LM.store.save(); };
+    addEventListener('pointermove', move, true);
+    addEventListener('pointerup', end, true);
+    e.preventDefault();
+  }
 
   function buildBanner(run) {
     const b = LM.ui.banner;
     timeEl = h('b');
-    countEl = h('span');
+    countEl = h('small');
     b.textContent = '';
     b.append(
-      h('span', { class: 'dot' }, '🔴 מצב אוטומטי פעיל'),
-      h('span', {}, 'קוד לשיחה: ', h('b', { class: 'code' }, run.code)),
-      h('span', {}, 'נשאר ', timeEl),
+      h('span', { class: 'grip', title: 'גררו להזזה (לחיצה כפולה: חזרה לפינה)', onpointerdown: dragStart, ondblclick: () => { s.bannerPos = null; placeBanner(); LM.store.save(); } }, '⠿'),
+      h('span', {}, '🔴 ', h('b', { class: 'code' }, run.code)),
+      timeEl,
       countEl,
-      h('button', { class: 'stop', onclick: () => stop('המצב האוטומטי נעצר.') }, '⏹ עצור'),
+      h('button', { class: 'stop', title: 'עצור מצב אוטומטי', onclick: () => stop('המצב האוטומטי נעצר.') }, '⏹'),
     );
     b.hidden = false;
+    placeBanner();
   }
 
   function paint() {
@@ -47,16 +73,16 @@
     LM.actions.setStatus('מפעיל מצב אוטומטי...');
     LM.views.render();
     LM.log('auto mode: start pressed');
-    const r = await send({ type: 'remoteArm' });
+    const r = await send({ type: 'remoteArm', minutes: s.minutes });
     LM.log(r.code ? 'auto mode: armed' : `auto mode: not armed, ${r.error || 'no answer'}`);
     if (!r || !r.code) {
       LM.actions.setStatus((r && r.error) || 'לא הצלחתי להפעיל.', 'bad');
       return LM.views.render();
     }
-    const run = (s.remote = { code: r.code, until: r.armedUntil, count: 0, act: s.allowAct && !LM.injected, presses: 0, typed: 0, typedAt: 0, last: '' });
+    const run = (s.remote = { minutes: s.minutes, code: r.code, until: r.armedUntil, count: 0, act: s.allowAct && !LM.injected, presses: 0, typed: 0, typedAt: 0, last: '' });
     buildBanner(run);
     paint();
-    timer = setInterval(() => (Date.now() >= run.until ? stop('עברו 30 דקות, המצב האוטומטי נעצר.') : paint()), 1000);
+    timer = setInterval(() => (Date.now() >= run.until ? stop(`עבר הזמן שבחרתם (${run.minutes} דקות), המצב האוטומטי נעצר.`) : paint()), 1000);
     LM.actions.setStatus('');
     LM.views.render();
     loop(run);

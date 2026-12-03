@@ -5,7 +5,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 const store = require('./store');
 
-const MAX_MINUTES = 30;
+const DEFAULT_MINUTES = 30;
+const MAX_MINUTES = Number(process.env.REMOTE_MAX_MINUTES) || 240; // the author picks the length in the extension, up to this cap
 const CONNECTED_MS = 45000;   // the extension counts as "there" if it asked for work within this time
 const KEEP_MS = 24 * 60 * 60 * 1000;
 
@@ -24,7 +25,7 @@ function arm(owner, minutes) {
   }
   let code;
   do { code = String(crypto.randomInt(100000, 1000000)); } while (store.readSession(code));
-  const minutesOk = Math.min(Math.max(Number(minutes) || MAX_MINUTES, 1), MAX_MINUTES);
+  const minutesOk = Math.min(Math.max(Number(minutes) || DEFAULT_MINUTES, 1), MAX_MINUTES);
   const session = { code, ownerId: owner.id, ownerLabel: owner.label || owner.id, armedUntil: now + minutesOk * 60000, lastSeen: 0, commands: 0 };
   store.writeSession(session);
   for (const d of ['cmd', 'claimed', 'res']) fs.mkdirSync(path.join(store.dirOf(code), d), { recursive: true });

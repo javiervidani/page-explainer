@@ -38,7 +38,7 @@ async function remoteMessage(msg, sender) {
       needGrant.add(sender.tab.id);
       return { error: 'כדי להפעיל מצב אוטומטי, לחצו פעם אחת על סמל ההרחבה (📸) בסרגל הכלים. המצב יופעל מיד, והחלון יישאר פתוח.' };
     }
-    const r = await remoteCall('arm', 'POST', { minutes: 30 }, 15000);
+    const r = await remoteCall('arm', 'POST', { minutes: Math.min(Math.max(Number(msg.minutes) || 30, 1), 240) }, 15000);
     logEvent('worker', r.code ? 'arm: server gave a code' : `arm: server said ${r.error || JSON.stringify(r)}`);
     return r.code ? { code: r.code, armedUntil: r.armedUntil } : r;
   }

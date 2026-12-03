@@ -11,6 +11,13 @@ const SITE_RES = chrome.runtime.getManifest().content_scripts[0].matches.map((m)
   return new RegExp('^https?://' + h + '(?::\\d+)?' + esc(path).replace(/\*/g, '.*') + '$');
 });
 const onSite = (url) => SITE_RES.some((re) => re.test(url || ''));
+// A listed site on a page the panel does not load by itself (Gemini outside /app, for example) is still that site: the icon click adds the
+// panel, and pressing and typing stay allowed there. Path-limited patterns (GitHub Copilot) are left out: the rest of GitHub is not listed.
+const HOST_RES = chrome.runtime.getManifest().content_scripts[0].matches.filter((m) => !m.includes('github.com')).map((m) => {
+  const host = m.match(/^https?:\/\/([^/]+)\//)[1];
+  return new RegExp('^https?://' + (host.startsWith('*.') ? '(?:[^/]+\\.)?' + esc(host.slice(2)) : esc(host)) + '(?::\\d+)?/');
+});
+const listedHost = (url) => HOST_RES.some((re) => re.test(url || ''));
 
 // Any other page works too, but only after the author clicks the toolbar icon on it (activeTab): the content files are then injected
 // into that one tab. Never on these sites (mail, banks, passwords, sign-in pages), where a saved screen would hold private data.
@@ -38,7 +45,7 @@ async function injectInto(tab) {
   if (blockedHost(url.hostname)) return 'באתר הזה ההרחבה לא עובדת (דואר, בנק או סיסמאות).';
   try {
     // The flag tells the page files this is not a listed site, so auto mode there can read and capture but never press or type.
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => { (window.LessonMaker = window.LessonMaker || {}).injected = true; } });
+    if (!listedHost(tab.url)) await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => { (window.LessonMaker = window.LessonMaker || {}).injected = true; } });
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: CONTENT_FILES });
   } catch (e) {
     return `לא הצלחתי לפתוח את ההרחבה בדף הזה: ${e.message}`;
