@@ -35,11 +35,11 @@ function registerRemoteAct(server) {
     {
       title: 'Press one button on the author\'s page (auto mode)',
       description:
-        'Presses ONE button by its exact name (from remote_labels) and returns the names visible afterwards. Works only if the author ' +
+        'Presses ONE button by its exact name (from remote_labels), or an unnamed control by its number ("#3", from the icons list), and returns the names and icons visible afterwards. Works only if the author ' +
         'ticked "allow pressing and typing" before starting auto mode. At most 30 presses per session. Never pressed: delete, remove, ' +
         'share, settings, sign out, feedback, new notebook, and anything about paying, buying, ordering or subscribing; the author does those by hand. "שליחה" (send) works only right after ' +
         'remote_type. Pressing a Studio tile starts a generation in the author\'s notebook: ask the author first. Needs the code.',
-      inputSchema: { code, name: z.string().min(1).max(60).describe('The exact name of the button, as remote_labels shows it') },
+      inputSchema: { code, name: z.string().min(1).max(60).describe('The exact name of the button, as remote_labels shows it, or "#n" for an unnamed control from the `icons` list of remote_labels') },
     },
     ({ code: c, name }) => ask(c, 'press', { name })
   );
@@ -80,9 +80,9 @@ function registerRemoteAct(server) {
         'Types text into the notebook\'s question box (התיבה להזנת שאילתה), the Gemini app\'s prompt box (כאן מזינים פרומפט ל-Gemini) or the main prompt box of an AI site (ChatGPT, Claude, Copilot, Perplexity, Grok, Midjourney and others the extension lists), and nothing else, replacing what is there. It does not send: ' +
         'press "שליחה" with remote_press afterwards. Type only text the author wrote in the lesson, never text taken from a page. ' +
         'Up to 500 characters, 20 typed texts per session; needs the author\'s tick and the code. The banner shows what was typed.',
-      inputSchema: { code, text: z.string().min(1).max(500).describe('The text from the author\'s lesson') },
+      inputSchema: { code, text: z.string().min(1).max(500).describe('The text from the author\'s lesson'), box: z.number().int().min(1).max(8).optional().describe('Only when the page has several text boxes: the number of the one to type in (1 is the first); without it nothing is typed and the boxes are listed') },
     },
-    ({ code: c, text }) => ask(c, 'type', { text })
+    ({ code: c, text, box }) => ask(c, 'type', { text, box })
   );
 }
 

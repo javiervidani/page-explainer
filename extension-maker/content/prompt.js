@@ -20,7 +20,7 @@
     'deepl.com': ['[data-testid=translator-source-input]'], 'notion.so': [], 'grammarly.com': [],
   };
   const APPEND = ['notion.so', 'grammarly.com']; // documents: the text is added at the end
-  const BOXES = 'textarea,[contenteditable=true],[contenteditable=plaintext-only],[role=textbox]';
+  const BOXES = 'textarea,input:not([type]),input[type=text],input[type=search],[contenteditable=true],[contenteditable=plaintext-only],[role=textbox]';
   // A key is a host, or a host with a path ('github.com/copilot'): subdomains match, and the path must be where the page is.
   const matches = (key) => {
     const [h, ...p] = key.split('/');
@@ -37,7 +37,7 @@
     const all = [...document.querySelectorAll(BOXES)].filter((e) => LM.util.isShown(e) && e.type !== 'password' && !e.closest('[aria-hidden=true],.cm-editor,.CodeMirror,.monaco-editor,.ace_editor'));
     const top = all.filter((e) => !all.some((o) => o !== e && o.contains(e))); // a box inside another one counts once
     if (top.length === 1) return { el: top[0] };
-    return top.length ? { many: top.map((e) => LM.util.clean(LM.util.labelOf(e) || e.tagName).slice(0, 40)).slice(0, 8) } : null;
+    return top.length ? { many: top.map((e) => LM.util.clean(LM.util.labelOf(e) || e.tagName).slice(0, 40)).slice(0, 8), els: top.slice(0, 8) } : null;
   }
 
   LM.prompt = { find, allowed: () => true, append: () => !host() || APPEND.some(matches) };

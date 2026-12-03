@@ -117,7 +117,7 @@
 
   async function handle(cmd) {
     if (document.hidden) return { ok: false, error: 'הלשונית של המחברת ברקע. בקשו מהכותב להעביר אותה לחזית.' };
-    if (cmd.type === 'labels') return { ok: true, labels: LM.labels.collectLabels(), page: location.hostname };
+    if (cmd.type === 'labels') return { ok: true, labels: LM.labels.collectLabels(), icons: LM.labels.collectIcons(), page: location.hostname };
     if (cmd.type === 'capture') return captureAll(cmd.args);
     if (cmd.type === 'text') return LM.act.readText(cmd.args);
     if (cmd.type === 'press') return LM.act.press(cmd.args);

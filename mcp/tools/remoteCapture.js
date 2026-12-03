@@ -27,13 +27,14 @@ function registerRemoteCapture(server) {
       title: 'Names on the author\'s screen (auto mode)',
       description:
         'Asks the team extension, while the author has auto mode on, for the button and panel names visible on the open ' +
-        'tab. Use it to know the exact names before remote_capture. Needs the 6-digit code from the author.',
+        'tab, and `icons`: controls that have no name (icon buttons, thumbnails) with a number n, what the page calls them (hint) and their position. ' +
+        'Press one of those with remote_press name "#n". Use it to know the exact names before remote_capture. Needs the 6-digit code from the author.',
       inputSchema: { code },
     },
     async ({ code: c }) => {
       try {
         const r = await run(c, 'labels', {});
-        return r.ok ? asText({ labels: r.labels, page: r.page }) : toError(Object.assign(new Error(r.error || 'The extension could not do that'), { status: 409 }));
+        return r.ok ? asText({ labels: r.labels, icons: r.icons, page: r.page }) : toError(Object.assign(new Error(r.error || 'The extension could not do that'), { status: 409 }));
       } catch (err) { return toError(err); }
     }
   );

@@ -26,8 +26,14 @@
   }
 
   // The name of a control or panel, short enough to be a name and never a piece of the notebook's text.
+  // The text of the elements an aria-labelledby points to (many sites name their icon buttons this way).
+  function labelledBy(el) {
+    const ids = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+    return clean(ids.map((id) => (document.getElementById(id) || {}).textContent || '').join(' '));
+  }
+
   function labelOf(el) {
-    const named = el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('title');
+    const named = el.getAttribute('aria-label') || labelledBy(el) || el.getAttribute('placeholder') || el.getAttribute('title');
     if (named) return clean(named).slice(0, 80);
     const text = clean(el.innerText || el.textContent);
     if (text && text.length <= 60) return text;
@@ -39,5 +45,5 @@
     return el.tagName.toLowerCase();
   }
 
-  LM.util = { h, clean, isShown, labelOf };
+  LM.util = { h, clean, isShown, labelOf, labelledBy };
 })();

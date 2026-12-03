@@ -33,7 +33,7 @@ function cleanCommand(type, args = {}) {
   if (type === 'type') {
     const text = str(args.text, 500);
     if (!text) throw new RemoteError('text: what to type is required', 400);
-    return { text };
+    return { text, box: Math.min(Math.max(Math.round(Number(args.box)) || 0, 0), 8) };
   }
   if (type !== 'capture') throw new RemoteError('unknown command', 400);
   const project = str(args.project, 40).replace(/[^\p{L}\p{N} ._-]/gu, '').trim();

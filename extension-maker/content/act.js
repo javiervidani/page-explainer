@@ -46,9 +46,30 @@
     return { ok: true, title: document.title.slice(0, 120), path: location.pathname, headings, text: full.slice(0, MAX_PAGE_TEXT), truncated: full.length > MAX_PAGE_TEXT };
   }
 
+  const clickEl = (el) => {
+    el.scrollIntoView({ block: 'nearest' });
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+    el.click();
+  };
+
+  // A control with no name, pressed by its number from remote_labels ("#3"). The page's own hint for it (icon title, test id, class)
+  // goes through the same block list as a name, so a trash can or a share icon is still left for the author.
+  async function pressIcon(n) {
+    const el = LM.labels.iconElements()[n - 1];
+    if (!el) return { ok: false, error: `No unnamed control #${n} on screen now. Use remote_labels again: the numbers change when the page changes.` };
+    const hint = LM.labels.hintOf(el);
+    if (isBlocked(hint) || isBlocked(hint.replace(/[-_]/g, ' ')) || /trash|bin\b|garbage/i.test(hint)) return { ok: false, error: `Control #${n} (${hint}) is on the block list. The author must press it by hand.` };
+    clickEl(el);
+    s.remote.presses++;
+    noteLast(`לחיצה: #${n}`);
+    await sleep(800);
+    return { ok: true, pressed: `#${n}`, hint, labels: LM.labels.collectLabels(), icons: LM.labels.collectIcons() };
+  }
+
   async function press({ name }) {
     if (!s.remote.act) return off;
     if (s.remote.presses >= MAX_PRESSES) return { ok: false, error: `This session reached its limit of ${MAX_PRESSES} presses.` };
+    if (/^#\d{1,3}$/.test(name)) return pressIcon(Number(name.slice(1)));
     if (isBlocked(name)) return { ok: false, error: `"${name}" is on the block list (delete, remove, share, settings, sign out, feedback, new notebook). The author must press it by hand.` };
     const hit = LM.finder.find([name], 'element', true);
     if (!hit) return { ok: false, error: `No button with exactly the name "${name}" on screen. Use remote_labels to see the names.` };
@@ -57,16 +78,14 @@
     const isSend = SEND_NAMES.includes(label.toLowerCase()) || SEND_NAMES.includes(name.toLowerCase());
     if (isSend && !(s.remote.typedAt && Date.now() - s.remote.typedAt < 120000)) return { ok: false, error: 'Send is allowed only right after remote_type put text in the question or prompt box.' };
     if (hit.el.disabled || hit.el.getAttribute('aria-disabled') === 'true') return { ok: false, error: `"${label}" is disabled right now.` };
-    hit.el.scrollIntoView({ block: 'nearest' });
-    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) hit.el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
-    hit.el.click();
+    clickEl(hit.el);
     s.remote.presses++;
     if (isSend) s.remote.typedAt = 0;
     noteLast(`לחיצה: ${label}`);
     await sleep(800); // let the page react before the names are read again
     const r = hit.el.getBoundingClientRect();
     const info = { tag: hit.el.tagName.toLowerCase(), disabled: !!hit.el.disabled, ariaDisabled: hit.el.getAttribute('aria-disabled'), box: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
-    if (!isSend) return { ok: true, pressed: label, labels: LM.labels.collectLabels(), element: info };
+    if (!isSend) return { ok: true, pressed: label, labels: LM.labels.collectLabels(), icons: LM.labels.collectIcons(), element: info };
     // Sending: if the text is still in the box, the click did not send it. Try the Enter key, as a person could.
     const box = findQuestionBox();
     const left = () => (box && box.el ? String(box.el.value ?? box.el.innerText ?? '').trim().length : 0);
@@ -111,12 +130,14 @@
     return want ? textOf(el).includes(want) : true;
   }
 
-  async function type({ text }) {
+  async function type({ text, box: pick }) {
     if (!s.remote.act) return off;
     if (s.remote.typed >= MAX_TYPED) return { ok: false, error: `This session reached its limit of ${MAX_TYPED} typed texts.` };
     const box = findQuestionBox();
-    const el = box && box.el;
-    if (box && box.many) return { ok: false, error: 'This page has more than one text box and none is known as the prompt box. Nothing was typed.', boxes: box.many };
+    let el = box && box.el;
+    // Several boxes and none known: the chat may choose one by its number in the list (1 is the first), otherwise nothing is typed.
+    if (box && box.many && pick && box.els[pick - 1]) el = box.els[pick - 1];
+    else if (box && box.many) return { ok: false, error: 'This page has more than one text box. Nothing was typed. Call remote_type again with box = the number of the one you want (1 is the first).', boxes: box.many.map((n, i) => `${i + 1}: ${n}`) };
     if (!el) return { ok: false, error: 'No text box is on screen. Open the box you want first (typing goes to the only visible text box of the page).' };
     const value = String(text || '').slice(0, MAX_TEXT);
     const arrived = await fill(el, value, LM.prompt.append());
