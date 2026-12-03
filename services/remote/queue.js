@@ -53,6 +53,11 @@ function cleanCommand(type, args = {}) {
     if (!['next', 'previous'].includes(args.direction)) throw new RemoteError('direction: "next" or "previous"', 400);
     return { direction: args.direction, times: Math.min(Math.max(Math.round(Number(args.times)) || 1, 1), 5) };
   }
+  if (type === 'goto') {
+    const url = str(args.url, 300);
+    if (!/^https:\/\/[^\s/]+/.test(url)) throw new RemoteError('url: a full https address is required', 400);
+    return { url };
+  }
   if (type === 'type') {
     const clear = args.clear === true;
     const text = str(args.text, 500);

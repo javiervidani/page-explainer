@@ -42,6 +42,30 @@ async function remoteMessage(msg, sender) {
     logEvent('worker', r.code ? 'arm: server gave a code' : `arm: server said ${r.error || JSON.stringify(r)}`);
     return r.code ? { code: r.code, armedUntil: r.armedUntil } : r;
   }
+  // Go to another page of a listed site, in this same tab. The tab changes its page, so the page script ends: the run is kept here,
+  // and the next page (the same tab) takes it up again. Only https pages of the site list; never mail, bank or password sites.
+  if (msg.type === 'remoteGoto') {
+    let u;
+    try { u = new URL(String(msg.url || '')); } catch { return { ok: false, error: 'url: not an address.' }; }
+    if (u.protocol !== 'https:' || u.username || u.password || !onSite(u.href) || blockedHost(u.hostname)) return { ok: false, error: `This address is not on the site list: ${u.hostname}. Only listed sites can be opened.` };
+    const hidden = await checkVisible(sender.tab).catch(() => 'tab check failed');
+    if (hidden) return { ok: false, error: hidden };
+    await chrome.storage.session.set({ [`resume${sender.tab.id}`]: msg.run });
+    return { ok: true, url: u.href };
+  }
+  if (msg.type === 'remoteNavigate') {
+    const got = await chrome.storage.session.get(`resume${sender.tab.id}`); // only after remoteGoto stored the run, and only to a listed address
+    if (!got[`resume${sender.tab.id}`] || !onSite(msg.url) || !/^https:/.test(msg.url)) return { ok: false };
+    await chrome.tabs.update(sender.tab.id, { url: msg.url });
+    return { ok: true };
+  }
+  if (msg.type === 'remoteResume') {
+    const key = `resume${sender.tab.id}`;
+    const got = await chrome.storage.session.get(key);
+    await chrome.storage.session.remove(key);
+    const run = got[key];
+    return run && run.until > Date.now() ? { run } : {};
+  }
   if (msg.type === 'remoteNext') return remoteCall(`next?code=${encodeURIComponent(msg.code)}`, 'GET', null, 35000);
   if (msg.type === 'remoteResult') return remoteCall('result', 'POST', { code: msg.code, id: msg.id, result: msg.result }, 15000);
   if (msg.type === 'remoteStop') return remoteCall('stop', 'POST', { code: msg.code }, 15000);

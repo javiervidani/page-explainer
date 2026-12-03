@@ -87,6 +87,20 @@ function registerRemoteAct(server) {
   );
 
   server.registerTool(
+    'remote_goto',
+    {
+      title: 'Open another page of a listed site, in the same tab (auto mode)',
+      description:
+        'Opens a full https address in the tab the author has open, only if the address is on the extension\'s site list (AI sites, Clipchamp, ' +
+        'Scratch, Teachable Machine and the others); never mail, bank or password sites. The tab keeps its auto-mode run: wait a few seconds, ' +
+        'then call remote_labels to see the new page. Works only if the author ticked "allow pressing and typing"; at most 20 page changes ' +
+        'per session. The tab must be in front. Needs the code.',
+      inputSchema: { code, url: z.string().max(300).describe('A full https address, for example https://scratch.mit.edu/') },
+    },
+    ({ code: c, url }) => ask(c, 'goto', { url })
+  );
+
+  server.registerTool(
     'remote_key',
     {
       title: 'Next or previous slide in the author\'s open presentation (auto mode)',

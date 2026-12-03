@@ -16,5 +16,5 @@
   addEventListener('resize', LM.picker.placeFrame);
   addEventListener('scroll', LM.picker.placeFrame, true);
 
-  LM.store.load().then(() => LM.views.render());
+  LM.store.load().then(() => { LM.views.render(); LM.remote.resume(); });
 })();

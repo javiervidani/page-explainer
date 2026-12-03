@@ -14,6 +14,8 @@
     return { error: stale ? 'ההרחבה עודכנה, והדף הזה עדיין ישן. רעננו את הדף (F5) ואז נסו שוב.' : `ההרחבה לא הגיבה (${String(e.message).slice(0, 60)}). נסו לרענן את הדף.` };
   };
   const send = async (m) => { try { return await chrome.runtime.sendMessage(m); } catch (e) { return failed(m, e); } };
+  const MAX_GOTO = 20;
+  let pendingGo = null; // set by a goto command; the page changes after its answer was sent
   let timer = null;
   let timeEl = null;
   let countEl = null;
@@ -68,6 +70,18 @@
     countEl.textContent = [r.count ? `${r.count} בקשות` : '', r.act ? `✋ לחיצה והקלדה מותרות (${r.presses} לחיצות)` : '', r.last].filter(Boolean).join(' · ');
   }
 
+  // Starts the loop of a run that was begun on the page before (after a goto). The server keeps the code, so nothing is asked.
+  async function resume() {
+    if (s.remote) return;
+    const r = await send({ type: 'remoteResume' });
+    if (!r || !r.run) return;
+    const run = (s.remote = { ...r.run, act: true, typedAt: 0, last: 'עברנו לדף חדש' });
+    buildBanner(run);
+    paint();
+    timer = setInterval(() => (Date.now() >= run.until ? stop(`עבר הזמן שבחרתם (${run.minutes} דקות), המצב האוטומטי נעצר.`) : paint()), 1000);
+    loop(run);
+  }
+
   async function start() {
     if (s.remote || s.busy) return;
     LM.actions.setStatus('מפעיל מצב אוטומטי...');
@@ -111,6 +125,7 @@
         run.count++;
         paint();
         await send({ type: 'remoteResult', code: run.code, id: r.command.id, result });
+        if (pendingGo) { const to = pendingGo; pendingGo = null; await send({ type: 'remoteNavigate', url: to }); await sleep(8000); } // the page ends here
       }
     }
   }
@@ -124,8 +139,21 @@
     if (cmd.type === 'type') return LM.act.type(cmd.args);
     if (cmd.type === 'key') return LM.act.pressKey(cmd.args);
     if (cmd.type === 'app') return LM.runner.run(cmd.args);
+    if (cmd.type === 'goto') return go(cmd.args);
     if (cmd.type === 'sourcetext') return LM.act.typeSource(cmd.args);
     return { ok: false, error: 'unknown command' };
+  }
+
+  // Opens another page of a listed site in this tab (the background checks the list). Needs the author's tick, like pressing.
+  async function go({ url }) {
+    if (!s.remote.act) return { ok: false, error: 'Going to another page is off in this session. Ask the author to tick "allow pressing and typing" and start auto mode again.' };
+    if ((s.remote.gotos || 0) >= MAX_GOTO) return { ok: false, error: `This session reached its limit of ${MAX_GOTO} page changes.` };
+    const run = s.remote;
+    const r = await send({ type: 'remoteGoto', url, run: { minutes: run.minutes, code: run.code, until: run.until, count: run.count + 1, presses: run.presses, typed: run.typed, gotos: (run.gotos || 0) + 1 } });
+    if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'The extension could not open that address.' };
+    run.gotos = (run.gotos || 0) + 1;
+    pendingGo = r.url;
+    return { ok: true, going: r.url, note: 'The page is changing. Wait a few seconds, then call remote_labels to see the new page.' };
   }
 
   // One or more pictures of the open screen, each with its own frame. A shot that fails says why; the others are still saved.
@@ -154,5 +182,5 @@
     return r && r.ok ? { ok: true, id: r.id, marked } : { ok: false, error: (r && r.error) || 'The extension could not save the screen.' };
   }
 
-  LM.remote = { start, stop, paint };
+  LM.remote = { start, stop, paint, resume };
 })();

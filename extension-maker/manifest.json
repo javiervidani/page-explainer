@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "מכין השיעורים (לצוות)",
-  "version": "0.15.2",
+  "version": "0.15.3",
   "description": "לצוות: מסמנים כפתור במסך, שומרים את המסך ב-PageLens, ומכינים ממנו שיעור לילדים.",
   "permissions": [
     "storage",
@@ -41,6 +41,8 @@
     "https://*.canva.com/*",
     "https://clipchamp.com/*",
     "https://*.clipchamp.com/*",
+    "https://teachablemachine.withgoogle.com/*",
+    "https://sketch.metademolab.com/*",
     "https://gamma.app/*",
     "https://*.gamma.app/*",
     "https://leonardo.ai/*",
@@ -122,6 +124,8 @@
         "https://*.canva.com/*",
         "https://clipchamp.com/*",
         "https://*.clipchamp.com/*",
+        "https://teachablemachine.withgoogle.com/*",
+        "https://sketch.metademolab.com/*",
         "https://gamma.app/*",
         "https://*.gamma.app/*",
         "https://leonardo.ai/*",
