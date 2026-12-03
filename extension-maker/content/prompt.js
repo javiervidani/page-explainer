@@ -1,8 +1,9 @@
 // Where typing may go on the AI sites: the main prompt box of the page, and nothing else.
 // A site with selectors uses the first visible match. A site with an empty list uses "the only visible text box on the page"; if there
 // are several, nothing is typed and their names are returned, so the rule can be adjusted without guessing.
-// Safeguards: code editors (CodeMirror, Monaco, Ace) are never a prompt box; on Notion and Grammarly (documents) text is added at the end,
-// never replacing what is there; GitHub is only the /copilot pages. Not here on purpose: WordPress (solisale.com) and Scratch.
+// Any other page (opened with the icon) uses the same rule as an empty list: the only visible text box. Safeguards: code editors
+// (CodeMirror, Monaco, Ace) are never a prompt box; on Notion, Grammarly and every site that is not named here the text is added at the
+// end, never replacing what is there.
 (() => {
   const LM = (window.LessonMaker = window.LessonMaker || {});
   const PROMPT_SITES = {
@@ -29,9 +30,7 @@
 
   // { el } for the box, { many: [names] } when the page has several and no selector, or null when there is none.
   function find() {
-    const h = host();
-    if (!h) return null;
-    for (const sel of PROMPT_SITES[h]) {
+    for (const sel of PROMPT_SITES[host()] || []) {
       const el = [...document.querySelectorAll(sel)].find(LM.util.isShown);
       if (el) return { el };
     }
@@ -41,5 +40,5 @@
     return top.length ? { many: top.map((e) => LM.util.clean(LM.util.labelOf(e) || e.tagName).slice(0, 40)).slice(0, 8) } : null;
   }
 
-  LM.prompt = { find, allowed: () => !!host(), append: () => APPEND.some(matches) };
+  LM.prompt = { find, allowed: () => true, append: () => !host() || APPEND.some(matches) };
 })();

@@ -11,7 +11,9 @@
   const MAX_TEXT = 500;
   const MAX_PAGE_TEXT = 100000;
   const BLOCKED = ['מחיק', 'מחק', 'הסר', 'שיתוף', 'שתף', 'הגדרות', 'התנתק', 'יציאה', 'יצירת notebook', 'הסיכום טוב', 'הסיכום לא טוב',
-    'delete', 'remove', 'share', 'settings', 'sign out', 'log out', 'feedback'];
+    // money and orders: pressing now works on every site, so these stay for the author's own hand
+    'תשלום', 'לשלם', 'רכישה', 'קנה', 'הזמנה', 'מנוי',
+    'delete', 'remove', 'share', 'settings', 'sign out', 'log out', 'feedback', 'pay', 'buy', 'purchase', 'checkout', 'order', 'subscribe', 'upgrade', 'donate', 'transfer'];
   // The question box of the notebook, and the prompt box of the Gemini app. Typing goes only to one of these.
   const QUESTION_BOXES = ['התיבה להזנת שאילתה', 'כאן מזינים פרומפט ל-Gemini'];
   const SEND_NAMES = ['שליחה', 'שליחת הודעה', 'send message', 'send prompt', 'שליחת הנחיה', 'send', 'submit', 'submit message']; // send buttons of the notebook, Gemini, ChatGPT and the other AI sites
@@ -115,7 +117,7 @@
     const box = findQuestionBox();
     const el = box && box.el;
     if (box && box.many) return { ok: false, error: 'This page has more than one text box and none is known as the prompt box. Nothing was typed.', boxes: box.many };
-    if (!el) return { ok: false, error: 'No prompt box found on this page (typing works only in the prompt box of the notebook, Gemini and the AI sites on the list).' };
+    if (!el) return { ok: false, error: 'No text box is on screen. Open the box you want first (typing goes to the only visible text box of the page).' };
     const value = String(text || '').slice(0, MAX_TEXT);
     const arrived = await fill(el, value, LM.prompt.append());
     if (!arrived) return { ok: false, error: 'The box was found but the text did not arrive in it.', box: { tag: el.tagName.toLowerCase(), id: el.id, editable: el.isContentEditable, textNow: textOf(el).slice(0, 60) } };

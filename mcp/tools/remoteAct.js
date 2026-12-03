@@ -37,7 +37,7 @@ function registerRemoteAct(server) {
       description:
         'Presses ONE button by its exact name (from remote_labels) and returns the names visible afterwards. Works only if the author ' +
         'ticked "allow pressing and typing" before starting auto mode. At most 30 presses per session. Never pressed: delete, remove, ' +
-        'share, settings, sign out, feedback, new notebook; the author does those by hand. "שליחה" (send) works only right after ' +
+        'share, settings, sign out, feedback, new notebook, and anything about paying, buying, ordering or subscribing; the author does those by hand. "שליחה" (send) works only right after ' +
         'remote_type. Pressing a Studio tile starts a generation in the author\'s notebook: ask the author first. Needs the code.',
       inputSchema: { code, name: z.string().min(1).max(60).describe('The exact name of the button, as remote_labels shows it') },
     },

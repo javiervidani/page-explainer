@@ -44,10 +44,9 @@
       s.remote ? null : h('label', { class: 'tick' }, 'משך המצב האוטומטי: ',
         h('select', { onchange: (e) => { s.minutes = Number(e.target.value); LM.store.save(); } },
           ...[[15, '15 דקות'], [30, '30 דקות'], [60, 'שעה'], [120, 'שעתיים'], [240, '4 שעות']].map(([m, name]) => h('option', { value: String(m), selected: s.minutes === m }, name)))),
-      s.remote || LM.injected ? null : h('label', { class: 'tick' },
+      s.remote ? null : h('label', { class: 'tick' },
         h('input', { type: 'checkbox', checked: s.allowAct, onchange: (e) => { s.allowAct = e.target.checked; } }),
-        ' גם ללחוץ על כפתורים ולהקליד בתיבת השאלה (רק מה שביקשתי)'),
-      s.remote || !LM.injected ? null : h('p', { class: 'hint' }, 'הדף הזה נפתח בלחיצה על הסמל, באתר שאינו ברשימה: המצב האוטומטי רק קורא ומצלם, בלי ללחוץ ובלי להקליד.'),
+        ' גם ללחוץ על כפתורים ולהקליד בתיבת הטקסט (רק מה שביקשתי)'),
       s.remote ? null : h('p', { class: 'hint' }, 'מאפשר לשיחה עם Claude לבקש ממני לבחור כפתור ולשמור את המסך. בלי ללחוץ ובלי להקליד, אלא אם סימנתם למעלה. עד הזמן שבחרתם, ותראו כאן למעלה פס אדום עם כפתור עצירה.'),
     ));
     panel.append(h('button', { class: 'icon', title: 'להעתיק יומן תקלות', onclick: () => LM.logCopy() }, '📋 יומן'));
