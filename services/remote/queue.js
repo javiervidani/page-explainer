@@ -12,6 +12,21 @@ const MAX_SHOTS = 5;              // pictures in one capture command
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 
+// One step of an app action: only these shapes, with short strings, so a chat cannot send the extension anything else.
+function cleanStep(st) {
+  const words = (v) => (Array.isArray(v) ? v : []).map((w) => str(w, 40)).filter(Boolean).slice(0, 4);
+  if (!st || typeof st !== 'object') throw new RemoteError('steps: each step must be an object', 400);
+  if (st.tab !== undefined) return { tab: str(st.tab, 40) };
+  if (st.press !== undefined) return { press: str(st.press, 60) };
+  if (st.pressLike !== undefined) { const pressLike = words(st.pressLike); if (!pressLike.length) throw new RemoteError('pressLike: give 1 to 4 words', 400); return { pressLike }; }
+  if (st.icon !== undefined) return { icon: { n: Math.min(Math.max(Math.round(Number(st.icon && st.icon.n)) || 0, 0), 60), hint: str(st.icon && st.icon.hint, 60) } };
+  if (st.dblclick !== undefined) return { dblclick: str(st.dblclick, 60) };
+  if (st.type !== undefined) return { type: str(st.type, 500), box: Math.min(Math.max(Math.round(Number(st.box)) || 0, 0), 8) };
+  if (st.waitFor !== undefined) return { waitFor: words(st.waitFor) };
+  if (st.wait !== undefined) return { wait: Math.min(Math.max(Math.round(Number(st.wait)) || 0, 0), 3000) };
+  throw new RemoteError('steps: unknown step (use tab, press, pressLike, icon, dblclick, type, waitFor or wait)', 400);
+}
+
 // Checks and cleans what a chat asked for. Throws RemoteError(400) when it is not allowed.
 function cleanCommand(type, args = {}) {
   if (type === 'labels') return {};
@@ -20,6 +35,14 @@ function cleanCommand(type, args = {}) {
     const name = str(args.name, 60);
     if (!name) throw new RemoteError('name: the exact name of the button is required', 400);
     return { name };
+  }
+  if (type === 'app') {
+    const action = str(args.action, 40);
+    const steps = Array.isArray(args.steps) && args.steps.length ? args.steps.slice(0, 20).map(cleanStep) : null;
+    if (!action && !steps) throw new RemoteError('action: the name of an app action, or steps, is required', 400);
+    const params = {};
+    for (const [k, v] of Object.entries(args.args && typeof args.args === 'object' ? args.args : {}).slice(0, 10)) if (/^\w{1,20}$/.test(k) && typeof v !== 'object') params[k] = str(v, 200);
+    return { app: str(args.app, 30), action, args: params, steps, confirmed: args.confirmed === true };
   }
   if (type === 'sourcetext') {
     const text = str(args.text, 4000);
@@ -101,8 +124,8 @@ async function waitResult(code, id, timeoutMs = 45000) {
 }
 
 // Ask the extension and wait for the answer.
-async function run(code, type, args) {
-  return waitResult(code, enqueue(code, type, args));
+async function run(code, type, args, timeoutMs) {
+  return waitResult(code, enqueue(code, type, args), timeoutMs);
 }
 
 module.exports = { enqueue, claim, complete, waitResult, run, cleanCommand };

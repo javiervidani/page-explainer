@@ -9,14 +9,42 @@ const code = z.string().regex(/^\d{6}$/).describe('The 6-digit code the author r
 const toError = (err) => ({ isError: true, content: [{ type: 'text', text: err.status ? err.message : 'Remote action failed' }] });
 
 // Runs the command and turns a refusal by the extension into a tool error with its reason.
-async function ask(c, type, args) {
+async function ask(c, type, args, timeoutMs) {
   try {
-    const r = await run(c, type, args);
+    const r = await run(c, type, args, timeoutMs);
     return r.ok ? asText(r) : toError(Object.assign(new Error(r.error || 'The extension could not do that'), { status: 409 }));
   } catch (err) { return toError(err); }
 }
 
+const step = z.object({
+  tab: z.string().optional(), press: z.string().optional(), pressLike: z.array(z.string()).max(4).optional(),
+  icon: z.object({ n: z.number().int().optional(), hint: z.string().optional() }).optional(), dblclick: z.string().optional(),
+  type: z.string().max(500).optional(), box: z.number().int().optional(), waitFor: z.array(z.string()).max(4).optional(), wait: z.number().int().optional(),
+}).describe('One step: {tab} a tool tab, {press} a button by name, {pressLike:[words]} a button whose name holds the words, {icon:{hint}|{n}} an unnamed control, {dblclick} a name or "#n", {type} text, {waitFor:[words]}, {wait:ms}');
+
 function registerRemoteAct(server) {
+  server.registerTool(
+    'remote_app',
+    {
+      title: 'Run an app action on the author\'s page (auto mode)',
+      description:
+        'Runs a ready-made action for the web app the author has open (for example Clipchamp), or your own list of steps, in one call: it opens the ' +
+        'right panel, waits for it to load, presses and types. Start with action "actions" to see the actions of this page and which are verified, and ' +
+        'action "learn" to get the names and unnamed controls of every tab (the data for a new action). Works only if the author ticked "allow pressing ' +
+        'and typing"; the same block list and limits as remote_press apply, and a step that stops the run says which one failed. Anything that exports ' +
+        'or publishes needs the author\'s yes first: then pass confirmed true. Up to 20 steps. Needs the code.',
+      inputSchema: {
+        code,
+        action: z.string().max(40).optional().describe('An action name from "actions", or "actions", or "learn". Leave out when you send steps'),
+        args: z.record(z.string().max(200)).optional().describe('Arguments of the action, for example { style: "..." } or { text: "..." }'),
+        steps: z.array(step).max(20).optional().describe('Your own steps instead of an action'),
+        app: z.string().max(30).optional().describe('The app map to use; by default the one for this page'),
+        confirmed: z.boolean().optional().describe('Only after the author said yes to export'),
+      },
+    },
+    ({ code: c, action, args, steps, app, confirmed }) => ask(c, 'app', { action, args, steps, app, confirmed }, 90000)
+  );
+
   server.registerTool(
     'remote_text',
     {

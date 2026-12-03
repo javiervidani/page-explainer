@@ -43,5 +43,17 @@
     return { x: Math.round(x), y: Math.round(y), width: Math.round(w), height: Math.round(h) };
   }
 
-  LM.finder = { find, cropBox };
+  // The first named control whose name holds all the words (for names that vary, like "add <style> to the timeline").
+  function findLike(words) {
+    const want = words.map(norm).filter(Boolean);
+    for (const e of document.body.querySelectorAll(NAMED)) {
+      if (LM.ui.host.contains(e) || !isShown(e)) continue;
+      const label = labelOf(e);
+      const l = norm(label);
+      if (l.length <= 80 && want.every((w) => l.includes(w))) return { el: e, label };
+    }
+    return null;
+  }
+
+  LM.finder = { find, findLike, cropBox };
 })();

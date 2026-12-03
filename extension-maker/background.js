@@ -18,7 +18,7 @@ const NEVER = ['mail.google.com', 'accounts.google.com', 'outlook.live.com', 'ou
   'paypal.com', '1password.com', 'bitwarden.com', 'lastpass.com', 'dashlane.com', 'chase.com', 'wellsfargo.com', 'bankofamerica.com'];
 const blockedHost = (host) => NEVER.some((s) => host === s || host.endsWith('.' + s));
 const CONTENT_FILES = ['content/util.js', 'content/log.js', 'content/state.js', 'content/styles.js', 'content/ui.js', 'content/labels.js', 'content/picker.js',
-  'content/finder.js', 'content/actions.js', 'content/prompt.js', 'content/act.js', 'content/remote.js', 'content/views.js', 'content/main.js']; // same order as manifest.json
+  'content/finder.js', 'content/actions.js', 'content/prompt.js', 'content/act.js', 'content/apps.js', 'content/runner.js', 'content/remote.js', 'content/views.js', 'content/main.js']; // same order as manifest.json
 
 async function injectInto(tab) {
   let url;

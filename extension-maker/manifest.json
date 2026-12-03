@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "מכין השיעורים (לצוות)",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "לצוות: מסמנים כפתור במסך, שומרים את המסך ב-PageLens, ומכינים ממנו שיעור לילדים.",
   "permissions": [
     "storage",
@@ -166,6 +166,8 @@
         "content/actions.js",
         "content/prompt.js",
         "content/act.js",
+        "content/apps.js",
+        "content/runner.js",
         "content/remote.js",
         "content/views.js",
         "content/main.js"

@@ -6,7 +6,7 @@
   const LM = (window.LessonMaker = window.LessonMaker || {});
   const s = LM.state;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const MAX_PRESSES = 30;
+  const MAX_PRESSES = 150;
   const MAX_TYPED = 20;
   const MAX_TEXT = 500;
   const MAX_PAGE_TEXT = 100000;
@@ -193,5 +193,23 @@
     return { ok: true, key: k.key, times: n };
   }
 
-  LM.act = { readText, press, type, typeSource, pressKey, MAX_PRESSES };
+  // A double click, on a named control or an unnamed one ("#3"): how editors open an item for editing (a text on a video preview).
+  async function dblclick({ name }) {
+    if (!s.remote.act) return off;
+    if (s.remote.presses >= MAX_PRESSES) return { ok: false, error: `This session reached its limit of ${MAX_PRESSES} presses.` };
+    const icon = /^#(\d{1,3})$/.exec(name);
+    let el; let label;
+    if (icon) { el = LM.labels.iconElements()[Number(icon[1]) - 1]; label = el ? LM.labels.hintOf(el) : ''; } else { const hit = LM.finder.find([name], 'element', true); el = hit && hit.el; label = el ? LM.util.labelOf(el) : ''; }
+    if (!el) return { ok: false, error: `Nothing to double-click: ${name}` };
+    if (isBlocked(label) || isBlocked(name) || /trash|bin\b|garbage/i.test(label)) return { ok: false, error: `"${label || name}" is on the block list. The author must do it by hand.` };
+    el.scrollIntoView({ block: 'nearest' });
+    for (const n of [1, 2]) for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, detail: n }));
+    el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, view: window, detail: 2 }));
+    s.remote.presses++;
+    noteLast(`לחיצה כפולה: ${label || name}`);
+    await sleep(500);
+    return { ok: true, doubleClicked: name };
+  }
+
+  LM.act = { readText, press, dblclick, type, typeSource, pressKey, MAX_PRESSES };
 })();
