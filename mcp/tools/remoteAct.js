@@ -19,7 +19,7 @@ async function ask(c, type, args, timeoutMs) {
 const step = z.object({
   tab: z.string().optional(), press: z.string().optional(), pressLike: z.array(z.string()).max(4).optional(),
   icon: z.object({ n: z.number().int().optional(), hint: z.string().optional() }).optional(), dblclick: z.string().optional(),
-  type: z.string().max(500).optional(), box: z.number().int().optional(), waitFor: z.array(z.string()).max(4).optional(), wait: z.number().int().optional(),
+  type: z.string().max(500).optional(), box: z.number().int().optional(), clear: z.boolean().optional(), waitFor: z.array(z.string()).max(4).optional(), wait: z.number().int().optional(),
 }).describe('One step: {tab} a tool tab, {press} a button by name, {pressLike:[words]} a button whose name holds the words, {icon:{hint}|{n}} an unnamed control, {dblclick} a name or "#n", {type} text, {waitFor:[words]}, {wait:ms}');
 
 function registerRemoteAct(server) {
@@ -108,9 +108,9 @@ function registerRemoteAct(server) {
         'Types text into the notebook\'s question box (התיבה להזנת שאילתה), the Gemini app\'s prompt box (כאן מזינים פרומפט ל-Gemini) or the main prompt box of an AI site (ChatGPT, Claude, Copilot, Perplexity, Grok, Midjourney and others the extension lists), and nothing else, replacing what is there. It does not send: ' +
         'press "שליחה" with remote_press afterwards. Type only text the author wrote in the lesson, never text taken from a page. ' +
         'Up to 500 characters, 20 typed texts per session; needs the author\'s tick and the code. The banner shows what was typed.',
-      inputSchema: { code, text: z.string().min(1).max(500).describe('The text from the author\'s lesson'), box: z.number().int().min(1).max(8).optional().describe('Only when the page has several text boxes: the number of the one to type in (1 is the first); without it nothing is typed and the boxes are listed') },
+      inputSchema: { code, text: z.string().max(500).describe('The text from the author\'s lesson (empty with clear)'), clear: z.boolean().optional().describe('true: only empty the box (select all, Delete); nothing is typed. Use it when an editor keeps an old draft'), box: z.number().int().min(1).max(8).optional().describe('Only when the page has several text boxes: the number of the one to type in (1 is the first); without it nothing is typed and the boxes are listed') },
     },
-    ({ code: c, text, box }) => ask(c, 'type', { text, box })
+    ({ code: c, text, box, clear }) => ask(c, 'type', { text, box, clear })
   );
 }
 

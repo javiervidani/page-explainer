@@ -109,7 +109,17 @@
     document.getSelection().selectAllChildren(el);
     if (append) document.getSelection().collapseToEnd();
   };
+  // Empties the box like a person: select all, Delete. Some editors (Gemini's) keep a draft that a plain replace leaves behind.
+  async function clearBox(el) {
+    el.focus();
+    document.execCommand('selectAll', false);
+    document.execCommand('delete', false);
+    if (textOf(el) && el.matches('textarea,input')) { Object.getOwnPropertyDescriptor(el.matches('textarea') ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set.call(el, ''); el.dispatchEvent(new Event('input', { bubbles: true })); }
+    await sleep(200);
+    return !textOf(el);
+  }
   async function fill(el, value, append) {
+    if (!append && textOf(el)) await clearBox(el);
     aim(el, append);
     const inserted = document.execCommand('insertText', false, value);
     if (!inserted && el.matches('textarea,input')) { // an older way, if the browser refused
@@ -127,18 +137,29 @@
       el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
       await sleep(300);
     }
+    // Replacing must leave only the new text: if old text is still there, clear the box and type again.
+    if (!append && want && textOf(el).length > value.replace(/\s+/g, ' ').trim().length + 2 && await clearBox(el)) {
+      aim(el, false);
+      document.execCommand('insertText', false, value);
+      await sleep(300);
+    }
     return want ? textOf(el).includes(want) : true;
   }
 
-  async function type({ text, box: pick }) {
+  async function type({ text, box: pick, clear }) {
     if (!s.remote.act) return off;
     if (s.remote.typed >= MAX_TYPED) return { ok: false, error: `This session reached its limit of ${MAX_TYPED} typed texts.` };
     const box = findQuestionBox();
     let el = box && box.el;
     // Several boxes and none known: the chat may choose one by its number in the list (1 is the first), otherwise nothing is typed.
     if (box && box.many && pick && box.els[pick - 1]) el = box.els[pick - 1];
-    else if (box && box.many) return { ok: false, error: 'This page has more than one text box. Nothing was typed. Call remote_type again with box = the number of the one you want (1 is the first).', boxes: box.many.map((n, i) => `${i + 1}: ${n}`) };
+    else if (box && box.many) return { ok: false, error: 'This page has more than one text box. Nothing was typed. Call remote_type again with box = the number of the one you want (1 is the first). Boxes: ' + box.many.map((n, i) => `${i + 1}: ${n}`).join(' | '), boxes: box.many.map((n, i) => `${i + 1}: ${n}`) };
     if (!el) return { ok: false, error: 'No text box is on screen. Open the box you want first (typing goes to the only visible text box of the page).' };
+    if (clear) { // only empties the box; nothing is typed
+      const empty = await clearBox(el);
+      noteLast('התיבה נוקתה');
+      return empty ? { ok: true, cleared: true } : { ok: false, error: 'The box was found but could not be emptied.', textNow: textOf(el).slice(0, 60) };
+    }
     const value = String(text || '').slice(0, MAX_TEXT);
     const arrived = await fill(el, value, LM.prompt.append());
     if (!arrived) return { ok: false, error: 'The box was found but the text did not arrive in it.', box: { tag: el.tagName.toLowerCase(), id: el.id, editable: el.isContentEditable, textNow: textOf(el).slice(0, 60) } };

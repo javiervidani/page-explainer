@@ -21,7 +21,7 @@ function cleanStep(st) {
   if (st.pressLike !== undefined) { const pressLike = words(st.pressLike); if (!pressLike.length) throw new RemoteError('pressLike: give 1 to 4 words', 400); return { pressLike }; }
   if (st.icon !== undefined) return { icon: { n: Math.min(Math.max(Math.round(Number(st.icon && st.icon.n)) || 0, 0), 60), hint: str(st.icon && st.icon.hint, 60) } };
   if (st.dblclick !== undefined) return { dblclick: str(st.dblclick, 60) };
-  if (st.type !== undefined) return { type: str(st.type, 500), box: Math.min(Math.max(Math.round(Number(st.box)) || 0, 0), 8) };
+  if (st.type !== undefined) return { type: str(st.type, 500), clear: st.clear === true, box: Math.min(Math.max(Math.round(Number(st.box)) || 0, 0), 8) };
   if (st.waitFor !== undefined) return { waitFor: words(st.waitFor) };
   if (st.wait !== undefined) return { wait: Math.min(Math.max(Math.round(Number(st.wait)) || 0, 0), 3000) };
   throw new RemoteError('steps: unknown step (use tab, press, pressLike, icon, dblclick, type, waitFor or wait)', 400);
@@ -54,9 +54,10 @@ function cleanCommand(type, args = {}) {
     return { direction: args.direction, times: Math.min(Math.max(Math.round(Number(args.times)) || 1, 1), 5) };
   }
   if (type === 'type') {
+    const clear = args.clear === true;
     const text = str(args.text, 500);
-    if (!text) throw new RemoteError('text: what to type is required', 400);
-    return { text, box: Math.min(Math.max(Math.round(Number(args.box)) || 0, 0), 8) };
+    if (!text && !clear) throw new RemoteError('text: what to type is required (or clear: true)', 400);
+    return { text, clear, box: Math.min(Math.max(Math.round(Number(args.box)) || 0, 0), 8) };
   }
   if (type !== 'capture') throw new RemoteError('unknown command', 400);
   const project = str(args.project, 40).replace(/[^\p{L}\p{N} ._-]/gu, '').trim();

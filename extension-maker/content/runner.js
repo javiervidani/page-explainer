@@ -38,7 +38,7 @@
       return LM.act.press({ name: `#${n}` });
     }
     if (st.dblclick) return LM.act.dblclick({ name: fill(st.dblclick, args) });
-    if (st.type !== undefined) return LM.act.type({ text: fill(st.type, args), box: st.box });
+    if (st.type !== undefined) return LM.act.type({ text: fill(st.type, args), box: st.box, clear: st.clear });
     return { ok: false, error: 'unknown step' };
   }
 
