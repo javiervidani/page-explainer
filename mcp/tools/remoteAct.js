@@ -63,11 +63,11 @@ function registerRemoteAct(server) {
     {
       title: 'Press one button on the author\'s page (auto mode)',
       description:
-        'Presses ONE button by its exact name (from remote_labels), or an unnamed control by its number ("#3", from the icons list), and returns the names and icons visible afterwards. Works only if the author ' +
+        'Presses ONE button by its exact name (from remote_labels), or an unnamed control by its number ("#3", from the icons list), or a radio button, checkbox or switch by its number ("@3", from the choices list, which also names the question each belongs to), and returns the names and icons visible afterwards. Works only if the author ' +
         'ticked "allow pressing and typing" before starting auto mode. At most 30 presses per session. Never pressed: delete, remove, ' +
         'share, settings, sign out, feedback, new notebook, and anything about paying, buying, ordering or subscribing; the author does those by hand. "שליחה" (send) works only right after ' +
         'remote_type. Pressing a Studio tile starts a generation in the author\'s notebook: ask the author first. Needs the code.',
-      inputSchema: { code, name: z.string().min(1).max(60).describe('The exact name of the button, as remote_labels shows it, or "#n" for an unnamed control from the `icons` list of remote_labels') },
+      inputSchema: { code, name: z.string().min(1).max(60).describe('The exact name of the button, as remote_labels shows it, or "#n" for an unnamed control from the `icons` list of remote_labels, or "@n" for a radio button, checkbox or switch from its `choices` list') },
     },
     ({ code: c, name }) => ask(c, 'press', { name })
   );

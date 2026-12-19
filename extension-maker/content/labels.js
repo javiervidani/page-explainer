@@ -51,5 +51,43 @@
     });
   }
 
-  LM.labels = { collectLabels, collectIcons, iconElements, hintOf };
+  // Radio buttons, checkboxes and switches: many have the same name ("כן", "לא") in different questions, so they are numbered in page order with
+  // the question they belong to, and a chat presses "@3". The real input is often invisible; the visible box around it is what gets pressed.
+  const CHOICE = '[role=radio],[role=checkbox],[role=switch],input[type=radio],input[type=checkbox]';
+  const WRAP = 'label,[role=radio],[role=checkbox],[role=switch],material-radio,mat-radio-button,mat-checkbox,material-checkbox';
+  const targetOf = (el) => {
+    if (isShown(el)) return el;
+    const w = el.closest(WRAP);
+    if (w && isShown(w)) return w;
+    return el.parentElement && isShown(el.parentElement) ? el.parentElement : null;
+  };
+  const optionOf = (el) => {
+    const lab = el.labels && el.labels[0];
+    const t = el.getAttribute('aria-label') || LM.util.labelledBy(el) || (lab && lab.innerText) || (el.closest('label') || {}).innerText || el.innerText || (el.nextElementSibling && el.nextElementSibling.innerText) || el.getAttribute('value') || '';
+    return clean(t).slice(0, 60);
+  };
+  const groupOf = (el) => {
+    const g = el.closest('[role=radiogroup],fieldset,[role=group]');
+    if (g) {
+      const named = g.getAttribute('aria-label') || LM.util.labelledBy(g) || (g.querySelector('legend') || {}).innerText;
+      if (clean(named)) return clean(named).slice(0, 100);
+    }
+    let cur = el;
+    for (let i = 0; i < 6 && cur.parentElement; i++) {
+      cur = cur.parentElement;
+      const prev = cur.previousElementSibling;
+      const t = prev && clean(prev.innerText);
+      if (t && t.length <= 160 && !prev.matches(CHOICE) && !prev.querySelector(CHOICE)) return t.slice(0, 100);
+    }
+    return '';
+  };
+  function choiceElements() {
+    const all = [...document.body.querySelectorAll(CHOICE)].filter((el) => !LM.ui.host.contains(el) && !(el.matches('input') && el.closest('[role=radio],[role=checkbox],[role=switch]')));
+    return all.map((el) => ({ el, target: targetOf(el) })).filter((c) => c.target).slice(0, 80);
+  }
+  function collectChoices() {
+    return choiceElements().map(({ el }, i) => ({ n: i + 1, option: optionOf(el), group: groupOf(el), checked: el.matches('input') ? el.checked : el.getAttribute('aria-checked') === 'true' }));
+  }
+
+  LM.labels = { collectLabels, collectIcons, iconElements, hintOf, collectChoices, choiceElements, optionOf };
 })();

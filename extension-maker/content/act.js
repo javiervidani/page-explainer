@@ -66,10 +66,27 @@
     return { ok: true, pressed: `#${n}`, hint, labels: LM.labels.collectLabels(), icons: LM.labels.collectIcons() };
   }
 
+  // A radio button, checkbox or switch, by its number from remote_labels ("@3"). Only its own option text goes through the block list.
+  async function pressChoice(n) {
+    const c = LM.labels.choiceElements()[n - 1];
+    if (!c) return { ok: false, error: `No choice @${n} on screen now. Use remote_labels again: the numbers change when the page changes.` };
+    const option = LM.labels.optionOf(c.el);
+    if (isBlocked(option)) return { ok: false, error: `Choice @${n} ("${option}") is on the block list. The author must press it by hand.` };
+    if (c.el.disabled || c.el.getAttribute('aria-disabled') === 'true') return { ok: false, error: `Choice @${n} is disabled right now.` };
+    const was = () => (c.el.matches('input') ? c.el.checked : c.el.getAttribute('aria-checked') === 'true');
+    const before = was();
+    clickEl(c.target);
+    s.remote.presses++;
+    noteLast(`בחירה: @${n} ${option}`);
+    await sleep(600);
+    return { ok: true, pressed: `@${n}`, option, checked: was(), changed: was() !== before, choices: LM.labels.collectChoices() };
+  }
+
   async function press({ name }) {
     if (!s.remote.act) return off;
     if (s.remote.presses >= MAX_PRESSES) return { ok: false, error: `This session reached its limit of ${MAX_PRESSES} presses.` };
     if (/^#\d{1,3}$/.test(name)) return pressIcon(Number(name.slice(1)));
+    if (/^@\d{1,3}$/.test(name)) return pressChoice(Number(name.slice(1)));
     if (isBlocked(name)) return { ok: false, error: `"${name}" is on the block list (delete, remove, share, settings, sign out, feedback, new notebook). The author must press it by hand.` };
     const hit = LM.finder.find([name], 'element', true);
     if (!hit) return { ok: false, error: `No button with exactly the name "${name}" on screen. Use remote_labels to see the names.` };
