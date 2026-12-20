@@ -52,6 +52,19 @@
     el.click();
   };
 
+  // In debugger mode a press is a real mouse click at the middle of the element (the background delivers it through Chrome's debugger);
+  // otherwise, or if that fails, the page script clicks it itself.
+  const center = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; };
+  async function click(el, double) {
+    if (s.remote.debug) {
+      el.scrollIntoView({ block: 'nearest' });
+      await sleep(100);
+      const r = await chrome.runtime.sendMessage({ type: 'remoteTrusted', kind: 'click', double, ...center(el) }).catch(() => null);
+      if (r && r.ok) return;
+    }
+    clickEl(el);
+  }
+
   // A control with no name, pressed by its number from remote_labels ("#3"). The page's own hint for it (icon title, test id, class)
   // goes through the same block list as a name, so a trash can or a share icon is still left for the author.
   async function pressIcon(n) {
@@ -59,7 +72,7 @@
     if (!el) return { ok: false, error: `No unnamed control #${n} on screen now. Use remote_labels again: the numbers change when the page changes.` };
     const hint = LM.labels.hintOf(el);
     if (isBlocked(hint) || isBlocked(hint.replace(/[-_]/g, ' ')) || /trash|bin\b|garbage/i.test(hint)) return { ok: false, error: `Control #${n} (${hint}) is on the block list. The author must press it by hand.` };
-    clickEl(el);
+    await click(el);
     s.remote.presses++;
     noteLast(`לחיצה: #${n}`);
     await sleep(800);
@@ -75,7 +88,7 @@
     if (c.el.disabled || c.el.getAttribute('aria-disabled') === 'true') return { ok: false, error: `Choice @${n} is disabled right now.` };
     const was = () => (c.el.matches('input') ? c.el.checked : c.el.getAttribute('aria-checked') === 'true');
     const before = was();
-    clickEl(c.target);
+    await click(c.target);
     s.remote.presses++;
     noteLast(`בחירה: @${n} ${option}`);
     await sleep(600);
@@ -95,7 +108,7 @@
     const isSend = SEND_NAMES.includes(label.toLowerCase()) || SEND_NAMES.includes(name.toLowerCase());
     if (isSend && !(s.remote.typedAt && Date.now() - s.remote.typedAt < 120000)) return { ok: false, error: 'Send is allowed only right after remote_type put text in the question or prompt box.' };
     if (hit.el.disabled || hit.el.getAttribute('aria-disabled') === 'true') return { ok: false, error: `"${label}" is disabled right now.` };
-    clickEl(hit.el);
+    await click(hit.el);
     s.remote.presses++;
     if (isSend) s.remote.typedAt = 0;
     noteLast(`לחיצה: ${label}`);
@@ -245,14 +258,57 @@
     if (icon) { el = LM.labels.iconElements()[Number(icon[1]) - 1]; label = el ? LM.labels.hintOf(el) : ''; } else { const hit = LM.finder.find([name], 'element', true); el = hit && hit.el; label = el ? LM.util.labelOf(el) : ''; }
     if (!el) return { ok: false, error: `Nothing to double-click: ${name}` };
     if (isBlocked(label) || isBlocked(name) || /trash|bin\b|garbage/i.test(label)) return { ok: false, error: `"${label || name}" is on the block list. The author must do it by hand.` };
+    if (s.remote.debug) await click(el, true);
+    else {
     el.scrollIntoView({ block: 'nearest' });
     for (const n of [1, 2]) for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, detail: n }));
     el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, view: window, detail: 2 }));
+    }
     s.remote.presses++;
     noteLast(`לחיצה כפולה: ${label || name}`);
     await sleep(500);
     return { ok: true, doubleClicked: name };
   }
 
-  LM.act = { readText, press, dblclick, type, typeSource, pressKey, MAX_PRESSES };
+  // Debugger mode only. Drag one named thing onto another (blocks in Scratch, a clip on a timeline): both by name, "#n" or "@n".
+  function resolve(name) {
+    const icon = /^#(\d{1,3})$/.exec(name); const choice = /^@(\d{1,3})$/.exec(name);
+    if (icon) { const el = LM.labels.iconElements()[Number(icon[1]) - 1]; return el && { el, label: LM.labels.hintOf(el) }; }
+    if (choice) { const c = LM.labels.choiceElements()[Number(choice[1]) - 1]; return c && { el: c.target, label: LM.labels.optionOf(c.el) }; }
+    const hit = LM.finder.find([name], 'element', true);
+    return hit && { el: hit.el, label: LM.util.labelOf(hit.el) };
+  }
+  async function drag({ from, to }) {
+    if (!s.remote.act) return off;
+    if (!s.remote.debug) return { ok: false, error: 'Dragging needs debugger mode. Ask the author to tick "debugger mode" and start auto mode again.' };
+    if (s.remote.presses >= MAX_PRESSES) return { ok: false, error: `This session reached its limit of ${MAX_PRESSES} presses.` };
+    const a = resolve(from); const b = resolve(to);
+    if (!a) return { ok: false, error: `Nothing to drag: ${from}` };
+    if (!b) return { ok: false, error: `Nowhere to drop: ${to}` };
+    for (const x of [a.label, from, b.label, to]) if (isBlocked(x) || /trash|bin\b|garbage/i.test(x)) return { ok: false, error: `"${x}" is on the block list. The author must do it by hand.` };
+    a.el.scrollIntoView({ block: 'nearest' }); b.el.scrollIntoView({ block: 'nearest' });
+    await sleep(100);
+    const p = center(a.el); const q = center(b.el);
+    const r = await chrome.runtime.sendMessage({ type: 'remoteTrusted', kind: 'drag', x: p.x, y: p.y, x2: q.x, y2: q.y }).catch(() => null);
+    if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'The drag was not delivered.' };
+    s.remote.presses++;
+    noteLast(`גרירה: ${a.label || from} ← ${b.label || to}`);
+    await sleep(600);
+    return { ok: true, dragged: from, to, labels: LM.labels.collectLabels(), icons: LM.labels.collectIcons() };
+  }
+
+  // Debugger mode only: a real key press (Enter, Tab, Escape, arrows, Backspace, Delete, PageUp/Down, Home, End, Space).
+  async function keys({ key, times }) {
+    if (!s.remote.act) return off;
+    if (!s.remote.debug) return { ok: false, error: 'Key presses need debugger mode. Ask the author to tick "debugger mode" and start auto mode again.' };
+    if (s.remote.presses >= MAX_PRESSES) return { ok: false, error: `This session reached its limit of ${MAX_PRESSES} presses.` };
+    const r = await chrome.runtime.sendMessage({ type: 'remoteTrusted', kind: 'key', key, times }).catch(() => null);
+    if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'The key was not delivered.' };
+    s.remote.presses++;
+    noteLast(`מקש: ${key}`);
+    await sleep(400);
+    return { ok: true, key, times: times || 1 };
+  }
+
+  LM.act = { readText, press, dblclick, drag, keys, type, typeSource, pressKey, MAX_PRESSES };
 })();

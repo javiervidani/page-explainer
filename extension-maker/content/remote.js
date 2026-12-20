@@ -75,7 +75,7 @@
     if (s.remote) return;
     const r = await send({ type: 'remoteResume' });
     if (!r || !r.run) return;
-    const run = (s.remote = { ...r.run, act: true, typedAt: 0, last: 'עברנו לדף חדש' });
+    const run = (s.remote = { ...r.run, act: true, debug: !!r.run.debug, typedAt: 0, last: 'עברנו לדף חדש' });
     buildBanner(run);
     paint();
     timer = setInterval(() => (Date.now() >= run.until ? stop(`עבר הזמן שבחרתם (${run.minutes} דקות), המצב האוטומטי נעצר.`) : paint()), 1000);
@@ -87,13 +87,13 @@
     LM.actions.setStatus('מפעיל מצב אוטומטי...');
     LM.views.render();
     LM.log('auto mode: start pressed');
-    const r = await send({ type: 'remoteArm', minutes: s.minutes });
+    const r = await send({ type: 'remoteArm', minutes: s.minutes, debug: s.allowAct && s.allowDebug });
     LM.log(r.code ? 'auto mode: armed' : `auto mode: not armed, ${r.error || 'no answer'}`);
     if (!r || !r.code) {
       LM.actions.setStatus((r && r.error) || 'לא הצלחתי להפעיל.', 'bad');
       return LM.views.render();
     }
-    const run = (s.remote = { minutes: s.minutes, code: r.code, until: r.armedUntil, count: 0, act: s.allowAct, presses: 0, typed: 0, typedAt: 0, last: '' });
+    const run = (s.remote = { minutes: s.minutes, code: r.code, until: r.armedUntil, count: 0, act: s.allowAct, debug: !!r.debug, presses: 0, typed: 0, typedAt: 0, last: '' });
     buildBanner(run);
     paint();
     timer = setInterval(() => (Date.now() >= run.until ? stop(`עבר הזמן שבחרתם (${run.minutes} דקות), המצב האוטומטי נעצר.`) : paint()), 1000);
@@ -140,6 +140,8 @@
     if (cmd.type === 'key') return LM.act.pressKey(cmd.args);
     if (cmd.type === 'app') return LM.runner.run(cmd.args);
     if (cmd.type === 'goto') return go(cmd.args);
+    if (cmd.type === 'drag') return LM.act.drag(cmd.args);
+    if (cmd.type === 'keys') return LM.act.keys(cmd.args);
     if (cmd.type === 'sourcetext') return LM.act.typeSource(cmd.args);
     return { ok: false, error: 'unknown command' };
   }

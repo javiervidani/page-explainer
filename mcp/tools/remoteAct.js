@@ -87,6 +87,32 @@ function registerRemoteAct(server) {
   );
 
   server.registerTool(
+    'remote_drag',
+    {
+      title: 'Drag one thing onto another on the author\'s page (auto mode, debugger mode)',
+      description:
+        'Drags a named control onto another with a real mouse (press, move in steps, release): blocks in Scratch, a clip onto a timeline, a card into a column. ' +
+        'Both are named as remote_press names them: exact name, "#n" (icons) or "@n" (choices). Works only if the author ticked "allow pressing and typing" AND ' +
+        '"debugger mode" before starting auto mode (Chrome then shows its own debugging bar). Same block list and limits as remote_press. Check the result with ' +
+        'remote_capture or remote_labels. Needs the code.',
+      inputSchema: { code, from: z.string().min(1).max(60).describe('What to pick up'), to: z.string().min(1).max(60).describe('Where to drop it') },
+    },
+    ({ code: c, from, to }) => ask(c, 'drag', { from, to })
+  );
+
+  server.registerTool(
+    'remote_keys',
+    {
+      title: 'Press a real key on the author\'s page (auto mode, debugger mode)',
+      description:
+        'Presses one real key (trusted keyboard event) in whatever has the focus: Enter, Tab, Escape, Backspace, Delete, Space, the arrows, PageUp, PageDown, Home or End; ' +
+        '`times` 1 to 5. Letters and numbers are typed with remote_type, not here. Works only with the author\'s "allow pressing and typing" and "debugger mode" ticks. Needs the code.',
+      inputSchema: { code, key: z.enum(['Enter', 'Tab', 'Escape', 'Backspace', 'Delete', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']), times: z.number().int().min(1).max(5).optional() },
+    },
+    ({ code: c, key, times }) => ask(c, 'keys', { key, times })
+  );
+
+  server.registerTool(
     'remote_goto',
     {
       title: 'Open another page of a listed site, in the same tab (auto mode)',

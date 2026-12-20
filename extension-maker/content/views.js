@@ -45,8 +45,11 @@
         h('select', { onchange: (e) => { s.minutes = Number(e.target.value); LM.store.save(); } },
           ...[[15, '15 דקות'], [30, '30 דקות'], [60, 'שעה'], [120, 'שעתיים'], [240, '4 שעות']].map(([m, name]) => h('option', { value: String(m), selected: s.minutes === m }, name)))),
       s.remote ? null : h('label', { class: 'tick' },
-        h('input', { type: 'checkbox', checked: s.allowAct, onchange: (e) => { s.allowAct = e.target.checked; } }),
+        h('input', { type: 'checkbox', checked: s.allowAct, onchange: (e) => { s.allowAct = e.target.checked; if (!s.allowAct) s.allowDebug = false; render(); } }),
         ' גם ללחוץ על כפתורים ולהקליד בתיבת הטקסט (רק מה שביקשתי)'),
+      s.remote || !s.allowAct ? null : h('label', { class: 'tick' },
+        h('input', { type: 'checkbox', checked: s.allowDebug, onchange: (e) => { s.allowDebug = e.target.checked; } }),
+        ' מצב דיבאג: לחיצות אמיתיות, גרירה ומקשים (כרום יציג פס "מבצעים דיבאג")'),
       s.remote ? null : h('p', { class: 'hint' }, 'מאפשר לשיחה עם Claude לבקש ממני לבחור כפתור ולשמור את המסך. בלי ללחוץ ובלי להקליד, אלא אם סימנתם למעלה. עד הזמן שבחרתם, ותראו כאן למעלה פס אדום עם כפתור עצירה.'),
     ));
     panel.append(h('button', { class: 'icon', title: 'להעתיק יומן תקלות', onclick: () => LM.logCopy() }, '📋 יומן'));

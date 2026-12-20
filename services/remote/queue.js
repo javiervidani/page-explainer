@@ -53,6 +53,16 @@ function cleanCommand(type, args = {}) {
     if (!['next', 'previous'].includes(args.direction)) throw new RemoteError('direction: "next" or "previous"', 400);
     return { direction: args.direction, times: Math.min(Math.max(Math.round(Number(args.times)) || 1, 1), 5) };
   }
+  if (type === 'drag') {
+    const from = str(args.from, 60); const to = str(args.to, 60);
+    if (!from || !to) throw new RemoteError('from and to: the names (or #n / @n) of what to drag and where to drop it', 400);
+    return { from, to };
+  }
+  if (type === 'keys') {
+    const ok = ['Enter', 'Tab', 'Escape', 'Backspace', 'Delete', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'];
+    if (!ok.includes(args.key)) throw new RemoteError(`key: one of ${ok.map((k) => (k === ' ' ? 'Space (" ")' : k)).join(', ')}`, 400);
+    return { key: args.key, times: Math.min(Math.max(Math.round(Number(args.times)) || 1, 1), 5) };
+  }
   if (type === 'goto') {
     const url = str(args.url, 300);
     if (!/^https:\/\/[^\s/]+/.test(url)) throw new RemoteError('url: a full https address is required', 400);

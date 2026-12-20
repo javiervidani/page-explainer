@@ -16,6 +16,7 @@
     minutes: 30,       // how long the next auto mode lasts (the author's choice, kept on this computer)
     bannerPos: null,   // { x, y } where the author dragged the red bar, or null for the corner
     allowAct: false,   // the author's tick for the next auto mode: the chat may press buttons and type in the question box
+    allowDebug: false, // debugger mode for the next auto mode: real clicks, keys and drag (Chrome shows its own bar)
     status: '',
     statusKind: '',    // 'ok' or 'bad'
   };

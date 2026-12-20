@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "מכין השיעורים (לצוות)",
-  "version": "0.15.6",
+  "version": "0.16.0",
   "description": "לצוות: מסמנים כפתור במסך, שומרים את המסך ב-PageLens, ומכינים ממנו שיעור לילדים.",
   "permissions": [
     "storage",
     "activeTab",
-    "scripting"
+    "scripting",
+    "debugger"
   ],
   "host_permissions": [
     "https://notebooklm.google.com/*",

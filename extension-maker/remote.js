@@ -40,7 +40,12 @@ async function remoteMessage(msg, sender) {
     }
     const r = await remoteCall('arm', 'POST', { minutes: Math.min(Math.max(Number(msg.minutes) || 30, 1), 240) }, 15000);
     logEvent('worker', r.code ? 'arm: server gave a code' : `arm: server said ${r.error || JSON.stringify(r)}`);
-    return r.code ? { code: r.code, armedUntil: r.armedUntil } : r;
+    if (!r.code) return r;
+    let debug = false;
+    if (msg.debug) { // debugger mode: Chrome shows its own bar for as long as auto mode runs
+      try { await debugOn(sender.tab.id); debug = true; } catch (e) { logEvent('worker', `debugger refused: ${e.message}`); }
+    }
+    return { code: r.code, armedUntil: r.armedUntil, debug };
   }
   // Go to another page of a listed site, in this same tab. The tab changes its page, so the page script ends: the run is kept here,
   // and the next page (the same tab) takes it up again. Only https pages of the site list; never mail, bank or password sites.
@@ -64,10 +69,11 @@ async function remoteMessage(msg, sender) {
     const got = await chrome.storage.session.get(key);
     await chrome.storage.session.remove(key);
     const run = got[key];
-    return run && run.until > Date.now() ? { run } : {};
+    return run && run.until > Date.now() ? { run: { ...run, debug: debugTabs.has(sender.tab.id) } } : {};
   }
   if (msg.type === 'remoteNext') return remoteCall(`next?code=${encodeURIComponent(msg.code)}`, 'GET', null, 35000);
   if (msg.type === 'remoteResult') return remoteCall('result', 'POST', { code: msg.code, id: msg.id, result: msg.result }, 15000);
-  if (msg.type === 'remoteStop') return remoteCall('stop', 'POST', { code: msg.code }, 15000);
+  if (msg.type === 'remoteTrusted') return trustedEvent(msg, sender);
+  if (msg.type === 'remoteStop') { await debugOff(sender.tab.id); return remoteCall('stop', 'POST', { code: msg.code }, 15000); }
   return { error: 'unknown message' };
 }

@@ -1,6 +1,6 @@
 // Service worker of the team extension: takes the picture of the tab and sends it to PageLens.
 // The upload is made here (not in the page) so the page can never see the key.
-importScripts('log.js', 'remote.js'); // the log, then auto mode (the calls to the server)
+importScripts('log.js', 'remote.js', 'debug.js'); // the log, then auto mode (the calls to the server)
 
 // The sites where the panel loads by itself are the manifest's content-script matches (one list, in manifest.json). Each pattern becomes a
 // regular expression, so a pattern with a path (GitHub Copilot: github.com/copilot*) stays inside that path, not all of GitHub.
