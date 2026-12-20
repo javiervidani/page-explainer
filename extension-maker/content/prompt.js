@@ -20,7 +20,9 @@
     'deepl.com': ['[data-testid=translator-source-input]'], 'notion.so': [], 'grammarly.com': [],
   };
   const APPEND = ['notion.so', 'grammarly.com']; // documents: the text is added at the end
-  const BOXES = 'textarea,input:not([type]),input[type=text],input[type=search],[contenteditable=true],[contenteditable=plaintext-only],[role=textbox]';
+  const BOXES = 'textarea,input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel],input[type=number],[role=combobox],[contenteditable=true],[contenteditable=""],[contenteditable=plaintext-only],[role=textbox]';
+  // The inner box of a chips field (email addresses, tags) is often only a few pixels wide until it is clicked: it still counts.
+  const usable = (e) => LM.util.isShown(e) || (e.matches('input') && !!e.closest('[class*=chip],material-chips,[role=listbox]') && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden');
   // A key is a host, or a host with a path ('github.com/copilot'): subdomains match, and the path must be where the page is.
   const matches = (key) => {
     const [h, ...p] = key.split('/');
@@ -34,7 +36,7 @@
       const el = [...document.querySelectorAll(sel)].find(LM.util.isShown);
       if (el) return { el };
     }
-    const all = [...document.querySelectorAll(BOXES)].filter((e) => LM.util.isShown(e) && e.type !== 'password' && !e.closest('[aria-hidden=true],.cm-editor,.CodeMirror,.monaco-editor,.ace_editor'));
+    const all = [...document.querySelectorAll(BOXES)].filter((e) => usable(e) && e.type !== 'password' && !e.closest('[aria-hidden=true],.cm-editor,.CodeMirror,.monaco-editor,.ace_editor'));
     const top = all.filter((e) => !all.some((o) => o !== e && o.contains(e))); // a box inside another one counts once
     if (top.length === 1) return { el: top[0] };
     return top.length ? { many: top.map((e) => LM.util.clean(LM.util.labelOf(e) || e.tagName).slice(0, 40)).slice(0, 8), els: top.slice(0, 8) } : null;

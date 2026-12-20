@@ -122,7 +122,7 @@
   const aim = (el, append) => {
     el.focus();
     const field = el.matches('textarea,input');
-    if (field) { if (append) el.setSelectionRange(el.value.length, el.value.length); else el.select(); return; }
+    if (field) { try { if (append) el.setSelectionRange(el.value.length, el.value.length); else el.select(); } catch { /* email and number inputs have no caret to place */ } return; }
     document.getSelection().selectAllChildren(el);
     if (append) document.getSelection().collapseToEnd();
   };
@@ -163,7 +163,7 @@
     return want ? textOf(el).includes(want) : true;
   }
 
-  async function type({ text, box: pick, clear }) {
+  async function type({ text, box: pick, clear, enter }) {
     if (!s.remote.act) return off;
     if (s.remote.typed >= MAX_TYPED) return { ok: false, error: `This session reached its limit of ${MAX_TYPED} typed texts.` };
     const box = findQuestionBox();
@@ -183,7 +183,12 @@
     s.remote.typed++;
     s.remote.typedAt = Date.now();
     noteLast(`הוקלד בתיבת השאלה: ${value.slice(0, 40)}${value.length > 40 ? '…' : ''}`);
-    return { ok: true, typed: value.length };
+    // Enter right after typing, for chips fields (an email address becomes a chip on Enter). Only in the box just typed in.
+    if (enter) {
+      for (const type of ['keydown', 'keypress', 'keyup']) el.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+      await sleep(400);
+    }
+    return { ok: true, typed: value.length, entered: !!enter, boxNow: textOf(el).slice(0, 40) };
   }
 
   // Text for a new source: typed only into the paste-text box of the open "add source" window, never anywhere else on the page.
